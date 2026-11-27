@@ -1,0 +1,6 @@
+{
+  "name": "时序纪 · ChronoAtlas",
+  "description": "个人精确时间管理、天文历法指标、多时区差对比与专注效率分析枢纽",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
