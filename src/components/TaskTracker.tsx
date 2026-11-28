@@ -75,7 +75,7 @@ export const TaskTracker: React.FC<TaskTrackerProps> = ({
   return (
     <section
       aria-label="当日任务进度可视化"
-      className="rounded-xl bg-white dark:bg-[#131A26] border border-slate-200/90 dark:border-slate-800/90 p-5 sm:p-6 flex flex-col justify-between"
+      className="rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-5 sm:p-6 flex flex-col justify-between"
     >
       <div>
         {/* Header & Progress Summary */}

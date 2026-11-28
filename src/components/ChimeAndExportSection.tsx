@@ -66,7 +66,7 @@ export const ChimeAndExportSection: React.FC<ChimeAndExportSectionProps> = ({
       {/* Hourly Chime Configuration */}
       <section
         aria-label="整点报时音效设置"
-        className="rounded-xl bg-white dark:bg-[#131A26] border border-slate-200/90 dark:border-slate-800/90 p-5 sm:p-6 flex flex-col justify-between"
+        className="rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-5 sm:p-6 flex flex-col justify-between"
       >
         <div>
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-slate-800/80">
@@ -160,7 +160,7 @@ export const ChimeAndExportSection: React.FC<ChimeAndExportSectionProps> = ({
       {/* Local Time Trajectory Data Export */}
       <section
         aria-label="时间轨迹本地归档导出"
-        className="rounded-xl bg-white dark:bg-[#131A26] border border-slate-200/90 dark:border-slate-800/90 p-5 sm:p-6 flex flex-col justify-between"
+        className="rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-5 sm:p-6 flex flex-col justify-between"
       >
         <div>
           <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-200/80 dark:border-slate-800/80">

@@ -68,7 +68,7 @@ export const TimezoneMatrix: React.FC<TimezoneMatrixProps> = ({
     <section
       id="timezones"
       aria-label="多时区实时切换与小时差对比仪表盘"
-      className="rounded-xl bg-white dark:bg-[#131A26] border border-slate-200/90 dark:border-slate-800/90 p-5 sm:p-6"
+      className="rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-5 sm:p-6"
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200/80 dark:border-slate-800/80">
         <div>

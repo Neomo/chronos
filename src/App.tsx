@@ -6,9 +6,12 @@ import {
   PanelBottomOpen,
   PictureInPicture2,
   Sun,
+  SunMoon,
 } from 'lucide-react';
+import { AnniversariesPage } from './components/AnniversariesPage';
 import { ChimeAndExportSection } from './components/ChimeAndExportSection';
 import { ClockFaces } from './components/ClockFaces';
+import { DaylightCard } from './components/DaylightCard';
 import { DayProgressBar } from './components/DayProgressBar';
 import { DesktopWidgetOverlay } from './components/DesktopWidgetOverlay';
 import { FullscreenClock } from './components/FullscreenClock';
@@ -16,24 +19,33 @@ import { MoonPhaseSvg } from './components/MoonPhaseSvg';
 import { PomodoroTimer } from './components/PomodoroTimer';
 import { TaskTracker } from './components/TaskTracker';
 import { TimezoneMatrix } from './components/TimezoneMatrix';
+import { WeatherAmbientBackground } from './components/WeatherAmbientBackground';
+import { WeatherCard } from './components/WeatherCard';
 import {
+  AnniversaryItem,
   ChimeConfig,
   ClockStyle,
   GeoLocationState,
   PomodoroSession,
   PomodoroSettings,
   TaskItem,
+  ThemeMode,
+  WeatherConditionType,
+  WeatherData,
 } from './types/chronos';
+import { DEFAULT_ANNIVERSARIES } from './utils/anniversary';
 import { playChimeSound, playPomodoroCompleteSound } from './utils/audioChime';
 import {
   formatCityFromTimeZone,
   getBrowserTimeZone,
   getCalendarMetrics,
   getDayProgress,
+  getSolarDaylightInfo,
   getZonedDateParts,
   WORLD_CITIES,
 } from './utils/chronos';
 import { closeDesktopPiPWidget, launchDesktopPiPWidget } from './utils/pipWidget';
+import { fetchRealtimeWeather, getSkyAtmosphere } from './utils/weather';
 
 const DEFAULT_PINNED_CITIES = ['shanghai', 'tokyo', 'london', 'newyork', 'losangeles', 'sydney'];
 
@@ -90,22 +102,63 @@ function loadStorage<T>(key: string, fallback: T): T {
 export default function App() {
   const localTimeZone = useMemo(() => getBrowserTimeZone(), []);
 
-  // Theme state
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    const saved = localStorage.getItem('chronoatlas_theme');
-    if (saved) return saved === 'dark';
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  // Page navigation: 'dashboard' | 'anniversaries'
+  const [activePage, setActivePage] = useState<'dashboard' | 'anniversaries'>(() =>
+    window.location.hash === '#anniversaries' ? 'anniversaries' : 'dashboard'
+  );
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash === '#anniversaries') {
+        setActivePage('anniversaries');
+      } else {
+        setActivePage('dashboard');
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigateToDashboard = (sectionId?: string) => {
+    setActivePage('dashboard');
+    if (sectionId) {
+      window.location.hash = sectionId;
+      window.setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 40);
+    } else {
+      window.location.hash = 'overview';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const navigateToAnniversaries = () => {
+    setActivePage('anniversaries');
+    window.location.hash = 'anniversaries';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Anniversaries & Countdowns state
+  const [anniversaries, setAnniversaries] = useState<AnniversaryItem[]>(() =>
+    loadStorage('chronoatlas_anniversaries', DEFAULT_ANNIVERSARIES)
+  );
+  useEffect(() => {
+    localStorage.setItem('chronoatlas_anniversaries', JSON.stringify(anniversaries));
+  }, [anniversaries]);
+
+  // Theme mode: 'auto' (follows solar time-of-day luminance), 'light', or 'dark'
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
+    const saved = localStorage.getItem('chronoatlas_theme_mode');
+    if (saved === 'auto' || saved === 'light' || saved === 'dark') return saved;
+    const legacy = localStorage.getItem('chronoatlas_theme');
+    if (legacy === 'dark') return 'dark';
+    if (legacy === 'light') return 'light';
+    return 'auto';
   });
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (isDark) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('chronoatlas_theme', isDark ? 'dark' : 'light');
-  }, [isDark]);
+    localStorage.setItem('chronoatlas_theme_mode', themeMode);
+  }, [themeMode]);
 
   // Active Timezone & Geolocation
   const [activeTimeZone, setActiveTimeZone] = useState<string>(() =>
@@ -119,6 +172,32 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('chronoatlas_tz', JSON.stringify(activeTimeZone));
   }, [activeTimeZone]);
+
+  // Silently sync GPS coordinates if geolocation permission was already granted
+  useEffect(() => {
+    if (!navigator.geolocation || !navigator.permissions?.query) return;
+    navigator.permissions
+      .query({ name: 'geolocation' })
+      .then((status) => {
+        if (status.state === 'granted') {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              setGeoState({
+                status: 'granted',
+                cityLabel: formatCityFromTimeZone(localTimeZone),
+                coordinates: {
+                  lat: Number(pos.coords.latitude.toFixed(4)),
+                  lng: Number(pos.coords.longitude.toFixed(4)),
+                },
+              });
+            },
+            () => {},
+            { enableHighAccuracy: false, timeout: 5000 }
+          );
+        }
+      })
+      .catch(() => {});
+  }, [localTimeZone]);
 
   // Clock style & precision
   const [clockStyle, setClockStyle] = useState<ClockStyle>(() =>
@@ -232,6 +311,82 @@ export default function App() {
     () => getDayProgress(now, activeTimeZone),
     [now, activeTimeZone]
   );
+  const solarInfo = useMemo(
+    () =>
+      getSolarDaylightInfo(
+        now,
+        activeTimeZone,
+        geoState.coordinates,
+        activeTimeZone === localTimeZone
+      ),
+    [now, activeTimeZone, geoState.coordinates, localTimeZone]
+  );
+
+  // Weather State & Real-time API Sync
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState<boolean>(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [weatherRefreshNonce, setWeatherRefreshNonce] = useState<number>(0);
+  const [previewCondition, setPreviewCondition] = useState<WeatherConditionType | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setWeatherLoading(true);
+    setWeatherError(null);
+
+    fetchRealtimeWeather(solarInfo.lat, solarInfo.lng, activeTimeZone, controller.signal)
+      .then((data) => {
+        setWeather(data);
+        setWeatherLoading(false);
+      })
+      .catch((err: unknown) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setWeatherError(err instanceof Error ? err.message : '网络请求失败');
+        setWeatherLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [solarInfo.lat, solarInfo.lng, activeTimeZone, weatherRefreshNonce]);
+
+  // Periodic weather auto-refresh every 15 minutes
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setWeatherRefreshNonce((n) => n + 1);
+    }, 15 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const activeWeatherCondition: WeatherConditionType =
+    previewCondition ?? weather?.condition ?? 'clear';
+
+  const activeCloudCover = previewCondition
+    ? previewCondition === 'clear'
+      ? 5
+      : previewCondition === 'partly-cloudy'
+      ? 45
+      : 90
+    : weather?.cloudCover ?? 15;
+
+  // Dynamic time-of-day sky luminance & color
+  const skyAtmosphere = useMemo(
+    () => getSkyAtmosphere(solarInfo, activeWeatherCondition, themeMode),
+    [solarInfo, activeWeatherCondition, themeMode]
+  );
+
+  const isDark = skyAtmosphere.effectiveIsDark;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDark) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [isDark]);
+
+  const cycleThemeMode = () => {
+    setThemeMode((prev) => (prev === 'auto' ? 'light' : prev === 'light' ? 'dark' : 'auto'));
+  };
 
   const activeCityLabel = useMemo(() => {
     if (activeTimeZone === localTimeZone && geoState.status === 'granted') {
@@ -435,43 +590,88 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 transition-colors">
+    <div className="relative min-h-screen flex flex-col text-slate-900 dark:text-slate-100 transition-colors">
+      {/* Dynamic Time-of-Day Luminance & Weather Ambient Canvas */}
+      <WeatherAmbientBackground
+        skyAtmosphere={skyAtmosphere}
+        condition={activeWeatherCondition}
+        cloudCover={activeCloudCover}
+      />
+
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-slate-50/90 dark:bg-[#0B0F17]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
+      <header className="sticky top-0 z-30 bg-white/75 dark:bg-[#0B0F17]/75 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single-element brand wordmark */}
           <a
             href="#overview"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateToDashboard('overview');
+            }}
             className="font-display text-lg font-bold tracking-tight text-slate-950 dark:text-white whitespace-nowrap shrink-0"
           >
             时序纪 ChronoAtlas
           </a>
 
-          {/* Zone 2: 4 concise single-line nav links */}
+          {/* Zone 2: 5 concise single-line nav links */}
           <nav
             aria-label="主导航"
             className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-400"
           >
             <a
               href="#overview"
-              className="hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToDashboard('overview');
+              }}
+              className={`transition-colors whitespace-nowrap shrink-0 ${
+                activePage === 'dashboard'
+                  ? 'text-slate-950 dark:text-white underline underline-offset-8 decoration-blue-600 dark:decoration-sky-400'
+                  : 'hover:text-slate-950 dark:hover:text-white'
+              }`}
             >
               时空总览
             </a>
             <a
+              href="#anniversaries"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToAnniversaries();
+              }}
+              className={`transition-colors whitespace-nowrap shrink-0 ${
+                activePage === 'anniversaries'
+                  ? 'text-slate-950 dark:text-white underline underline-offset-8 decoration-blue-600 dark:decoration-sky-400'
+                  : 'hover:text-slate-950 dark:hover:text-white'
+              }`}
+            >
+              纪念日
+            </a>
+            <a
               href="#timezones"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToDashboard('timezones');
+              }}
               className="hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               多时区对比
             </a>
             <a
               href="#productivity"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToDashboard('productivity');
+              }}
               className="hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               任务与番茄钟
             </a>
             <a
               href="#archive"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToDashboard('archive');
+              }}
               className="hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               报时与归档
@@ -492,17 +692,64 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <main className="relative z-10 flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Compact Mobile Page Switcher */}
+        <div className="flex md:hidden items-center gap-1 p-1 rounded-lg bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border border-slate-200/70 dark:border-slate-700/70">
+          <button
+            type="button"
+            onClick={() => navigateToDashboard('overview')}
+            className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
+              activePage === 'dashboard'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            时空总览
+          </button>
+          <button
+            type="button"
+            onClick={navigateToAnniversaries}
+            className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
+              activePage === 'anniversaries'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            纪念日 & 倒数日
+          </button>
+        </div>
+
+        {activePage === 'anniversaries' ? (
+          <AnniversariesPage
+            items={anniversaries}
+            now={now}
+            timeZone={activeTimeZone}
+            onAddItem={(item) =>
+              setAnniversaries((prev) => [
+                { ...item, id: `ann-${Date.now()}`, createdAt: new Date().toISOString() },
+                ...prev,
+              ])
+            }
+            onUpdateItem={(updated) =>
+              setAnniversaries((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
+            }
+            onDeleteItem={(id) =>
+              setAnniversaries((prev) => prev.filter((a) => a.id !== id))
+            }
+            onBackToDashboard={() => navigateToDashboard('overview')}
+          />
+        ) : (
+          <>
         {/* Workspace Toolbar (Mode toggles, Geolocation, Clock Style, Widget, Theme) */}
         <div
           id="overview"
           className="flex flex-wrap items-center justify-between gap-3 pb-2"
         >
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
             <button
               type="button"
               onClick={handleRequestGeolocation}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131A26] hover:border-blue-500 dark:hover:border-sky-400 transition-colors whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/85 dark:border-slate-800/85 bg-white/85 dark:bg-[#131A26]/85 backdrop-blur-md hover:border-blue-500 dark:hover:border-sky-400 transition-colors whitespace-nowrap shrink-0"
             >
               <LocateFixed className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
               <span>
@@ -517,10 +764,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowMilliseconds((v) => !v)}
-              className={`px-3 py-1.5 rounded-lg border text-xs transition-colors whitespace-nowrap shrink-0 ${
+              className={`px-3 py-1.5 rounded-lg border text-xs backdrop-blur-md transition-colors whitespace-nowrap shrink-0 ${
                 showMilliseconds
-                  ? 'border-blue-600/50 bg-blue-50/70 text-blue-700 dark:border-sky-400/50 dark:bg-sky-950/30 dark:text-sky-300'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131A26] text-slate-600 dark:text-slate-400'
+                  ? 'border-blue-600/50 bg-blue-50/85 text-blue-700 dark:border-sky-400/50 dark:bg-sky-950/50 dark:text-sky-300'
+                  : 'border-slate-200/85 dark:border-slate-800/85 bg-white/85 dark:bg-[#131A26]/85 text-slate-700 dark:text-slate-300'
               }`}
             >
               毫秒精度：{showMilliseconds ? '开启' : '关闭'}
@@ -529,7 +776,7 @@ export default function App() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Clock Style Segmented Selector */}
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/80">
+            <div className="flex items-center gap-1 p-1 rounded-lg bg-white/70 dark:bg-slate-800/75 backdrop-blur-md border border-slate-200/60 dark:border-slate-700/60">
               {(
                 [
                   { id: 'flip', label: '翻页' },
@@ -544,8 +791,8 @@ export default function App() {
                   onClick={() => setClockStyle(item.id)}
                   className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     clockStyle === item.id
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -556,10 +803,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setWidgetVisible((v) => !v)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium backdrop-blur-md transition-colors whitespace-nowrap shrink-0 ${
                 widgetVisible
-                  ? 'border-blue-600/50 bg-blue-50/70 text-blue-700 dark:border-sky-400/50 dark:bg-sky-950/30 dark:text-sky-300'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131A26] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  ? 'border-blue-600/50 bg-blue-50/85 text-blue-700 dark:border-sky-400/50 dark:bg-sky-950/50 dark:text-sky-300'
+                  : 'border-slate-200/85 dark:border-slate-800/85 bg-white/85 dark:bg-[#131A26]/85 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800'
               }`}
             >
               <PanelBottomOpen className="w-3.5 h-3.5" />
@@ -569,7 +816,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLaunchPiP}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131A26] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/85 dark:border-slate-800/85 bg-white/85 dark:bg-[#131A26]/85 backdrop-blur-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               title="弹出独立系统级画中画桌面小窗"
             >
               <PictureInPicture2 className="w-3.5 h-3.5" />
@@ -578,18 +825,31 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setIsDark((d) => !d)}
-              aria-label={isDark ? '切换到浅色模式' : '切换到深色模式'}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#131A26] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              onClick={cycleThemeMode}
+              aria-label="切换时间动态亮度或深浅模式"
+              title="点击切换：跟随时间亮度 / 浅色 / 深色"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/85 dark:border-slate-800/85 bg-white/85 dark:bg-[#131A26]/85 backdrop-blur-md text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
             >
-              {isDark ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{isDark ? '浅色' : '深色'}</span>
+              {themeMode === 'auto' ? (
+                <SunMoon className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+              ) : themeMode === 'dark' ? (
+                <Moon className="w-3.5 h-3.5 text-sky-400" />
+              ) : (
+                <Sun className="w-3.5 h-3.5 text-amber-500" />
+              )}
+              <span>
+                {themeMode === 'auto'
+                  ? '昼夜自动'
+                  : themeMode === 'dark'
+                  ? '深色'
+                  : '浅色'}
+              </span>
             </button>
           </div>
         </div>
 
         {pipNotice && (
-          <div className="px-4 py-2.5 rounded-lg bg-blue-50 dark:bg-sky-950/40 border border-blue-200 dark:border-sky-800 text-xs text-blue-800 dark:text-sky-200">
+          <div className="px-4 py-2.5 rounded-lg bg-blue-50/90 dark:bg-sky-950/60 backdrop-blur-md border border-blue-200 dark:border-sky-800 text-xs text-blue-800 dark:text-sky-200">
             {pipNotice}
           </div>
         )}
@@ -597,7 +857,7 @@ export default function App() {
         {/* Primary Chronology Hero & Astronomical Matrix */}
         <section
           aria-label="当前位置精确时间与天文历法指标"
-          className="rounded-xl bg-white dark:bg-[#131A26] border border-slate-200/90 dark:border-slate-800/90 p-6 sm:p-8"
+          className="rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-6 sm:p-8"
         >
           {/* Clock Hero Row */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 pb-8 border-b border-slate-200/80 dark:border-slate-800/80">
@@ -717,6 +977,28 @@ export default function App() {
           </div>
         </section>
 
+        {/* Local Real-Time Weather & Background Scene Controller */}
+        <WeatherCard
+          weather={weather}
+          loading={weatherLoading}
+          error={weatherError}
+          cityLabel={activeCityLabel}
+          coordSource={solarInfo.source}
+          previewCondition={previewCondition}
+          skyAtmosphere={skyAtmosphere}
+          onRefresh={() => setWeatherRefreshNonce((n) => n + 1)}
+          onSelectPreviewCondition={setPreviewCondition}
+        />
+
+        {/* Solar Daylight Duration & Gradient Path Visualization */}
+        <DaylightCard
+          solarInfo={solarInfo}
+          cityLabel={activeCityLabel}
+          geoState={geoState}
+          isLocalTimeZone={activeTimeZone === localTimeZone}
+          onRequestGeolocation={handleRequestGeolocation}
+        />
+
         {/* Segmented 24-Hour Day Progress Visualization */}
         <DayProgressBar dayProgress={dayProgress} />
 
@@ -808,10 +1090,12 @@ export default function App() {
           tasks={tasks}
           pomodoroSessions={pomodoroSessions}
         />
+          </>
+        )}
       </main>
 
-      <footer className="border-t border-slate-200/80 dark:border-slate-800/80 py-6 mt-6">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="relative z-10 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/55 dark:bg-[#0B0F17]/55 backdrop-blur-sm py-6 mt-6">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
           <span>时序纪 ChronoAtlas · 个人时间管理与天文时区分析枢纽</span>
           <span>数据仅存储于本地浏览器，支持随时导出归档</span>
         </div>
@@ -840,7 +1124,7 @@ export default function App() {
         dayProgress={dayProgress}
         cityLabel={activeCityLabel}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((d) => !d)}
+        onToggleTheme={cycleThemeMode}
         pomodoroLabel={pomoFormattedLabel}
       />
     </div>

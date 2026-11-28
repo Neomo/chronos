@@ -46,6 +46,8 @@ export interface CityInfo {
   countryZh: string;
   timeZone: string;
   region: 'Asia' | 'Americas' | 'Europe' | 'Oceania' | 'MiddleEast';
+  lat: number;
+  lng: number;
 }
 
 export interface ZonedDateParts {
@@ -123,6 +125,27 @@ export interface DayProgressInfo {
   currentSegmentIndex: number;
 }
 
+export interface SolarDaylightInfo {
+  lat: number;
+  lng: number;
+  source: 'gps' | 'city' | 'timezone-est';
+  sunriseTime: string; // "07:03"
+  sunsetTime: string; // "16:52"
+  solarNoonTime: string; // "11:57"
+  sunriseMinutesOfDay: number; // 0..1440 in activeTimeZone
+  sunsetMinutesOfDay: number; // 0..1440 in activeTimeZone
+  solarNoonMinutesOfDay: number;
+  currentMinutesOfDay: number; // 0..1440 in activeTimeZone
+  totalDaylightMinutes: number;
+  totalDaylightFormatted: string;
+  remainingDaylightMinutes: number;
+  remainingDaylightFormatted: string;
+  daylightProgressPercent: number; // 0..100 within sunrise..sunset
+  dayPhaseStatus: 'before-sunrise' | 'daylight' | 'after-sunset' | 'polar-day' | 'polar-night';
+  statusDetailText: string;
+  solarElevationDeg: number;
+}
+
 export interface GeoLocationState {
   status: 'auto-tz' | 'locating' | 'granted' | 'denied';
   cityLabel: string;
@@ -130,4 +153,74 @@ export interface GeoLocationState {
     lat: number;
     lng: number;
   };
+}
+
+export type ThemeMode = 'auto' | 'light' | 'dark';
+
+export type WeatherConditionType =
+  | 'clear'
+  | 'partly-cloudy'
+  | 'cloudy'
+  | 'fog'
+  | 'rain'
+  | 'heavy-rain'
+  | 'snow'
+  | 'thunder';
+
+export interface WeatherData {
+  temperature: number;
+  apparentTemperature: number;
+  humidity: number;
+  windSpeed: number;
+  cloudCover: number;
+  precipitation: number;
+  precipitationProbability: number;
+  tempMax: number;
+  tempMin: number;
+  weatherCode: number;
+  condition: WeatherConditionType;
+  conditionLabel: string;
+  isDay: boolean;
+  fetchedAt: string;
+  lat: number;
+  lng: number;
+}
+
+export interface SkyAtmosphereInfo {
+  phaseLabel: string;
+  luminancePercent: number; // 0..100
+  effectiveIsDark: boolean;
+  gradientCss: string;
+  sunXPercent: number;
+  sunYPercent: number;
+  isDaylight: boolean;
+}
+
+export type AnniversaryType = 'countdown' | 'anniversary';
+
+export type CardMaterialStyle = 'stamp' | 'ticket' | 'paper' | 'glass' | 'metal' | 'minimal';
+
+export type CardShapeType = 'rounded' | 'square' | 'circle' | 'arch';
+
+export type NumberFontType =
+  | 'geometric'
+  | 'mono'
+  | 'serif'
+  | 'condensed'
+  | 'handwritten'
+  | 'avantgarde';
+
+export interface AnniversaryItem {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD
+  type: AnniversaryType;
+  repeatYearly: boolean;
+  subtitle: string;
+  details: string;
+  bgColor: string; // hex
+  cardStyle: CardMaterialStyle;
+  cardShape: CardShapeType;
+  numberFont: NumberFontType;
+  createdAt: string;
 }

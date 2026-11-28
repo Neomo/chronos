@@ -13,7 +13,7 @@ export const DayProgressBar: React.FC<DayProgressBarProps> = ({ dayProgress }) =
   return (
     <section
       aria-label="今日时间流逝可视化"
-      className="rounded-xl bg-white dark:bg-[#131A26] border border-slate-200/90 dark:border-slate-800/90 p-5 sm:p-6"
+      className="rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-5 sm:p-6"
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
         <div>

@@ -4,28 +4,29 @@ import {
   DayProgressInfo,
   DaySegment,
   MoonPhaseInfo,
+  SolarDaylightInfo,
   ZonedDateParts,
 } from '../types/chronos';
 
 export const WORLD_CITIES: CityInfo[] = [
-  { id: 'shanghai', nameZh: '北京 / 上海', nameEn: 'Beijing / Shanghai', countryZh: '中国', timeZone: 'Asia/Shanghai', region: 'Asia' },
-  { id: 'tokyo', nameZh: '东京', nameEn: 'Tokyo', countryZh: '日本', timeZone: 'Asia/Tokyo', region: 'Asia' },
-  { id: 'singapore', nameZh: '新加坡', nameEn: 'Singapore', countryZh: '新加坡', timeZone: 'Asia/Singapore', region: 'Asia' },
-  { id: 'seoul', nameZh: '首尔', nameEn: 'Seoul', countryZh: '韩国', timeZone: 'Asia/Seoul', region: 'Asia' },
-  { id: 'hongkong', nameZh: '香港', nameEn: 'Hong Kong', countryZh: '中国香港', timeZone: 'Asia/Hong_Kong', region: 'Asia' },
-  { id: 'dubai', nameZh: '迪拜', nameEn: 'Dubai', countryZh: '阿联酋', timeZone: 'Asia/Dubai', region: 'MiddleEast' },
-  { id: 'london', nameZh: '伦敦', nameEn: 'London', countryZh: '英国', timeZone: 'Europe/London', region: 'Europe' },
-  { id: 'paris', nameZh: '巴黎', nameEn: 'Paris', countryZh: '法国', timeZone: 'Europe/Paris', region: 'Europe' },
-  { id: 'zurich', nameZh: '苏黎世', nameEn: 'Zurich', countryZh: '瑞士', timeZone: 'Europe/Zurich', region: 'Europe' },
-  { id: 'berlin', nameZh: '柏林', nameEn: 'Berlin', countryZh: '德国', timeZone: 'Europe/Berlin', region: 'Europe' },
-  { id: 'newyork', nameZh: '纽约', nameEn: 'New York', countryZh: '美国', timeZone: 'America/New_York', region: 'Americas' },
-  { id: 'losangeles', nameZh: '旧金山 / 洛杉矶', nameEn: 'San Francisco / LA', countryZh: '美国', timeZone: 'America/Los_Angeles', region: 'Americas' },
-  { id: 'chicago', nameZh: '芝加哥', nameEn: 'Chicago', countryZh: '美国', timeZone: 'America/Chicago', region: 'Americas' },
-  { id: 'toronto', nameZh: '多伦多', nameEn: 'Toronto', countryZh: '加拿大', timeZone: 'America/Toronto', region: 'Americas' },
-  { id: 'vancouver', nameZh: '温哥华', nameEn: 'Vancouver', countryZh: '加拿大', timeZone: 'America/Vancouver', region: 'Americas' },
-  { id: 'sydney', nameZh: '悉尼', nameEn: 'Sydney', countryZh: '澳大利亚', timeZone: 'Australia/Sydney', region: 'Oceania' },
-  { id: 'auckland', nameZh: '奥克兰', nameEn: 'Auckland', countryZh: '新西兰', timeZone: 'Pacific/Auckland', region: 'Oceania' },
-  { id: 'saopaulo', nameZh: '圣保罗', nameEn: 'São Paulo', countryZh: '巴西', timeZone: 'America/Sao_Paulo', region: 'Americas' },
+  { id: 'shanghai', nameZh: '北京 / 上海', nameEn: 'Beijing / Shanghai', countryZh: '中国', timeZone: 'Asia/Shanghai', region: 'Asia', lat: 31.2304, lng: 121.4737 },
+  { id: 'tokyo', nameZh: '东京', nameEn: 'Tokyo', countryZh: '日本', timeZone: 'Asia/Tokyo', region: 'Asia', lat: 35.6762, lng: 139.6503 },
+  { id: 'singapore', nameZh: '新加坡', nameEn: 'Singapore', countryZh: '新加坡', timeZone: 'Asia/Singapore', region: 'Asia', lat: 1.3521, lng: 103.8198 },
+  { id: 'seoul', nameZh: '首尔', nameEn: 'Seoul', countryZh: '韩国', timeZone: 'Asia/Seoul', region: 'Asia', lat: 37.5665, lng: 126.978 },
+  { id: 'hongkong', nameZh: '香港', nameEn: 'Hong Kong', countryZh: '中国香港', timeZone: 'Asia/Hong_Kong', region: 'Asia', lat: 22.3193, lng: 114.1694 },
+  { id: 'dubai', nameZh: '迪拜', nameEn: 'Dubai', countryZh: '阿联酋', timeZone: 'Asia/Dubai', region: 'MiddleEast', lat: 25.2048, lng: 55.2708 },
+  { id: 'london', nameZh: '伦敦', nameEn: 'London', countryZh: '英国', timeZone: 'Europe/London', region: 'Europe', lat: 51.5074, lng: -0.1278 },
+  { id: 'paris', nameZh: '巴黎', nameEn: 'Paris', countryZh: '法国', timeZone: 'Europe/Paris', region: 'Europe', lat: 48.8566, lng: 2.3522 },
+  { id: 'zurich', nameZh: '苏黎世', nameEn: 'Zurich', countryZh: '瑞士', timeZone: 'Europe/Zurich', region: 'Europe', lat: 47.3769, lng: 8.5417 },
+  { id: 'berlin', nameZh: '柏林', nameEn: 'Berlin', countryZh: '德国', timeZone: 'Europe/Berlin', region: 'Europe', lat: 52.52, lng: 13.405 },
+  { id: 'newyork', nameZh: '纽约', nameEn: 'New York', countryZh: '美国', timeZone: 'America/New_York', region: 'Americas', lat: 40.7128, lng: -74.006 },
+  { id: 'losangeles', nameZh: '旧金山 / 洛杉矶', nameEn: 'San Francisco / LA', countryZh: '美国', timeZone: 'America/Los_Angeles', region: 'Americas', lat: 37.7749, lng: -122.4194 },
+  { id: 'chicago', nameZh: '芝加哥', nameEn: 'Chicago', countryZh: '美国', timeZone: 'America/Chicago', region: 'Americas', lat: 41.8781, lng: -87.6298 },
+  { id: 'toronto', nameZh: '多伦多', nameEn: 'Toronto', countryZh: '加拿大', timeZone: 'America/Toronto', region: 'Americas', lat: 43.6532, lng: -79.3832 },
+  { id: 'vancouver', nameZh: '温哥华', nameEn: 'Vancouver', countryZh: '加拿大', timeZone: 'America/Vancouver', region: 'Americas', lat: 49.2827, lng: -123.1207 },
+  { id: 'sydney', nameZh: '悉尼', nameEn: 'Sydney', countryZh: '澳大利亚', timeZone: 'Australia/Sydney', region: 'Oceania', lat: -33.8688, lng: 151.2093 },
+  { id: 'auckland', nameZh: '奥克兰', nameEn: 'Auckland', countryZh: '新西兰', timeZone: 'Pacific/Auckland', region: 'Oceania', lat: -36.8485, lng: 174.7633 },
+  { id: 'saopaulo', nameZh: '圣保罗', nameEn: 'São Paulo', countryZh: '巴西', timeZone: 'America/Sao_Paulo', region: 'Americas', lat: -23.5505, lng: -46.6333 },
 ];
 
 export const DAY_SEGMENTS: DaySegment[] = [
@@ -443,3 +444,219 @@ export function getDayDeltaLabel(baseDate: Date, baseTz: string, targetTz: strin
   if (targetKey < baseKey) return '昨日';
   return '今日';
 }
+
+function formatDurationMinutes(mins: number): string {
+  const clamped = Math.max(0, Math.round(mins));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  if (h === 0) return `${m} 分钟`;
+  return `${h} 小时 ${m.toString().padStart(2, '0')} 分`;
+}
+
+function formatMinutesAsClock(minsOfDay: number): string {
+  const normalized = ((Math.round(minsOfDay) % 1440) + 1440) % 1440;
+  const h = Math.floor(normalized / 60)
+    .toString()
+    .padStart(2, '0');
+  const m = (normalized % 60).toString().padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+export function resolveCoordinatesForTimeZone(
+  timeZone: string,
+  gpsCoords?: { lat: number; lng: number },
+  isLocalTz?: boolean
+): { lat: number; lng: number; source: 'gps' | 'city' | 'timezone-est' } {
+  if (isLocalTz && gpsCoords) {
+    return { lat: gpsCoords.lat, lng: gpsCoords.lng, source: 'gps' };
+  }
+  const matchedCity = WORLD_CITIES.find((c) => c.timeZone === timeZone);
+  if (matchedCity) {
+    return { lat: matchedCity.lat, lng: matchedCity.lng, source: 'city' };
+  }
+  const offsetMins = getTimezoneOffsetMinutes(new Date(), timeZone);
+  return {
+    lat: 35.0,
+    lng: (offsetMins / 60) * 15,
+    source: 'timezone-est',
+  };
+}
+
+/**
+ * Computes solar sunrise, sunset, solar noon, daylight duration, and current solar elevation
+ * using NOAA solar equations for the local calendar date in `timeZone`.
+ */
+export function getSolarDaylightInfo(
+  date: Date,
+  timeZone: string,
+  gpsCoords?: { lat: number; lng: number },
+  isLocalTz?: boolean
+): SolarDaylightInfo {
+  const { lat, lng, source } = resolveCoordinatesForTimeZone(timeZone, gpsCoords, isLocalTz);
+  const parts = getZonedDateParts(date, timeZone);
+  const dayOfYear = getDayOfYear(parts.year, parts.month, parts.day);
+  const daysInYear = isLeapYear(parts.year) ? 366 : 365;
+  const currentMinutesOfDay = parts.hour * 60 + parts.minute + parts.second / 60;
+
+  // Fractional year (radians) at local solar noon
+  const gamma = ((2 * Math.PI) / daysInYear) * (dayOfYear - 1);
+
+  // Equation of time (minutes)
+  const eqTime =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(gamma) -
+      0.032077 * Math.sin(gamma) -
+      0.014615 * Math.cos(2 * gamma) -
+      0.040849 * Math.sin(2 * gamma));
+
+  // Solar declination angle (radians)
+  const decl =
+    0.006918 -
+    0.399912 * Math.cos(gamma) +
+    0.070257 * Math.sin(gamma) -
+    0.006758 * Math.cos(2 * gamma) +
+    0.000907 * Math.sin(2 * gamma) -
+    0.002697 * Math.cos(3 * gamma) +
+    0.00148 * Math.sin(3 * gamma);
+
+  const latRad = (lat * Math.PI) / 180;
+  const zenithRad = (90.833 * Math.PI) / 180;
+
+  const cosHourAngle =
+    Math.cos(zenithRad) / (Math.cos(latRad) * Math.cos(decl)) -
+    Math.tan(latRad) * Math.tan(decl);
+
+  // Solar noon in local minutes of day
+  const solarNoonMinutes = 720 - 4 * lng - eqTime + parts.offsetMinutes;
+
+  // Current solar elevation angle
+  const gammaNow =
+    ((2 * Math.PI) / daysInYear) * (dayOfYear - 1 + (parts.hour - 12) / 24);
+  const eqTimeNow =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(gammaNow) -
+      0.032077 * Math.sin(gammaNow) -
+      0.014615 * Math.cos(2 * gammaNow) -
+      0.040849 * Math.sin(2 * gammaNow));
+  const trueSolarTime =
+    ((currentMinutesOfDay + eqTimeNow + 4 * lng - parts.offsetMinutes) % 1440 + 1440) % 1440;
+  const hourAngleDeg = trueSolarTime / 4 - 180;
+  const hourAngleRad = (hourAngleDeg * Math.PI) / 180;
+  const sinAlt =
+    Math.sin(latRad) * Math.sin(decl) +
+    Math.cos(latRad) * Math.cos(decl) * Math.cos(hourAngleRad);
+  const solarElevationDeg = Number(
+    ((Math.asin(Math.max(-1, Math.min(1, sinAlt))) * 180) / Math.PI).toFixed(1)
+  );
+
+  // Polar day / night edge cases
+  if (cosHourAngle < -1) {
+    return {
+      lat,
+      lng,
+      source,
+      sunriseTime: '00:00',
+      sunsetTime: '24:00',
+      solarNoonTime: formatMinutesAsClock(solarNoonMinutes),
+      sunriseMinutesOfDay: 0,
+      sunsetMinutesOfDay: 1440,
+      solarNoonMinutesOfDay: solarNoonMinutes,
+      currentMinutesOfDay,
+      totalDaylightMinutes: 1440,
+      totalDaylightFormatted: '24 小时 00 分',
+      remainingDaylightMinutes: 1440 - currentMinutesOfDay,
+      remainingDaylightFormatted: formatDurationMinutes(1440 - currentMinutesOfDay),
+      daylightProgressPercent: Number(((currentMinutesOfDay / 1440) * 100).toFixed(1)),
+      dayPhaseStatus: 'polar-day',
+      statusDetailText: '极昼全天候日照',
+      solarElevationDeg,
+    };
+  }
+
+  if (cosHourAngle > 1) {
+    return {
+      lat,
+      lng,
+      source,
+      sunriseTime: '--:--',
+      sunsetTime: '--:--',
+      solarNoonTime: formatMinutesAsClock(solarNoonMinutes),
+      sunriseMinutesOfDay: 720,
+      sunsetMinutesOfDay: 720,
+      solarNoonMinutesOfDay: solarNoonMinutes,
+      currentMinutesOfDay,
+      totalDaylightMinutes: 0,
+      totalDaylightFormatted: '0 分钟',
+      remainingDaylightMinutes: 0,
+      remainingDaylightFormatted: '0 分钟',
+      daylightProgressPercent: 0,
+      dayPhaseStatus: 'polar-night',
+      statusDetailText: '极夜无日出时段',
+      solarElevationDeg,
+    };
+  }
+
+  const haDeg = (Math.acos(cosHourAngle) * 180) / Math.PI;
+  const sunriseMinutesOfDay = Math.max(0, Math.min(1440, solarNoonMinutes - 4 * haDeg));
+  const sunsetMinutesOfDay = Math.max(0, Math.min(1440, solarNoonMinutes + 4 * haDeg));
+  const totalDaylightMinutes = Math.max(0, sunsetMinutesOfDay - sunriseMinutesOfDay);
+
+  let dayPhaseStatus: SolarDaylightInfo['dayPhaseStatus'] = 'daylight';
+  let remainingDaylightMinutes = 0;
+  let daylightProgressPercent = 0;
+  let statusDetailText = '';
+
+  if (currentMinutesOfDay < sunriseMinutesOfDay) {
+    dayPhaseStatus = 'before-sunrise';
+    remainingDaylightMinutes = totalDaylightMinutes;
+    daylightProgressPercent = 0;
+    const minsUntilSunrise = sunriseMinutesOfDay - currentMinutesOfDay;
+    statusDetailText = `距日出还有 ${formatDurationMinutes(minsUntilSunrise)}`;
+  } else if (currentMinutesOfDay <= sunsetMinutesOfDay) {
+    dayPhaseStatus = 'daylight';
+    remainingDaylightMinutes = sunsetMinutesOfDay - currentMinutesOfDay;
+    daylightProgressPercent =
+      totalDaylightMinutes > 0
+        ? Number(
+            (
+              ((currentMinutesOfDay - sunriseMinutesOfDay) / totalDaylightMinutes) *
+              100
+            ).toFixed(1)
+          )
+        : 0;
+    statusDetailText = `日照进行中 · 已过 ${daylightProgressPercent}%`;
+  } else {
+    dayPhaseStatus = 'after-sunset';
+    remainingDaylightMinutes = 0;
+    daylightProgressPercent = 100;
+    const minsSinceSunset = currentMinutesOfDay - sunsetMinutesOfDay;
+    statusDetailText = `已日落 ${formatDurationMinutes(minsSinceSunset)}`;
+  }
+
+  return {
+    lat,
+    lng,
+    source,
+    sunriseTime: formatMinutesAsClock(sunriseMinutesOfDay),
+    sunsetTime: formatMinutesAsClock(sunsetMinutesOfDay),
+    solarNoonTime: formatMinutesAsClock(solarNoonMinutes),
+    sunriseMinutesOfDay,
+    sunsetMinutesOfDay,
+    solarNoonMinutesOfDay: solarNoonMinutes,
+    currentMinutesOfDay,
+    totalDaylightMinutes: Math.round(totalDaylightMinutes),
+    totalDaylightFormatted: formatDurationMinutes(totalDaylightMinutes),
+    remainingDaylightMinutes: Math.round(remainingDaylightMinutes),
+    remainingDaylightFormatted:
+      dayPhaseStatus === 'after-sunset'
+        ? '0 分钟 (已日落)'
+        : formatDurationMinutes(remainingDaylightMinutes),
+    daylightProgressPercent,
+    dayPhaseStatus,
+    statusDetailText,
+    solarElevationDeg,
+  };
+}
+
