@@ -128,7 +128,7 @@ export interface DayProgressInfo {
 export interface SolarDaylightInfo {
   lat: number;
   lng: number;
-  source: 'gps' | 'city' | 'timezone-est';
+  source: 'gps' | 'manual' | 'city' | 'timezone-est';
   sunriseTime: string; // "07:03"
   sunsetTime: string; // "16:52"
   solarNoonTime: string; // "11:57"
@@ -147,8 +147,11 @@ export interface SolarDaylightInfo {
 }
 
 export interface GeoLocationState {
-  status: 'auto-tz' | 'locating' | 'granted' | 'denied';
+  status: 'auto-tz' | 'locating' | 'granted' | 'manual' | 'denied';
   cityLabel: string;
+  shortCity?: string;
+  regionLabel?: string;
+  timeZone?: string;
   coordinates?: {
     lat: number;
     lng: number;

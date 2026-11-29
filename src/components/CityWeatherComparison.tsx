@@ -190,12 +190,33 @@ export const CityWeatherComparison: React.FC<CityWeatherComparisonProps> = ({
   };
 
   const quickPresetChoices = useMemo(() => {
-    return WORLD_CITIES.filter(
+    const domesticPresets: CompareCityTarget[] = [
+      { id: 'cn-beijing', nameZh: '北京', countryZh: '中国', timeZone: 'Asia/Shanghai', lat: 39.9042, lng: 116.4074 },
+      { id: 'cn-shanghai', nameZh: '上海', countryZh: '中国', timeZone: 'Asia/Shanghai', lat: 31.2304, lng: 121.4737 },
+      { id: 'cn-guangzhou', nameZh: '广州 (广东)', countryZh: '中国', timeZone: 'Asia/Shanghai', lat: 23.1291, lng: 113.2644 },
+      { id: 'cn-chengdu', nameZh: '成都 (四川)', countryZh: '中国', timeZone: 'Asia/Shanghai', lat: 30.5728, lng: 104.0668 },
+    ];
+    const baseShort = baseCityLabel.split(' ')[0];
+    const filteredDomestic = domesticPresets.filter(
+      (d) =>
+        !d.nameZh.startsWith(baseShort) &&
+        !compareTargets.some((t) => t.id === d.id || t.nameZh.startsWith(d.nameZh.split(' ')[0]))
+    );
+    const international = WORLD_CITIES.filter(
       (c) =>
+        c.id !== 'shanghai' &&
         c.timeZone !== baseTimeZone &&
         !compareTargets.some((t) => t.id === c.id)
-    ).slice(0, 8);
-  }, [baseTimeZone, compareTargets]);
+    ).map((c) => ({
+      id: c.id,
+      nameZh: c.nameZh,
+      countryZh: c.countryZh,
+      timeZone: c.timeZone,
+      lat: c.lat,
+      lng: c.lng,
+    }));
+    return [...filteredDomestic, ...international].slice(0, 8);
+  }, [baseCityLabel, baseTimeZone, compareTargets]);
 
   // Combined 7-day series: index 0 = current base location, index 1..N = comparison cities
   const allSeries = useMemo(() => {

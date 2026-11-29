@@ -12,6 +12,7 @@ interface TimezoneMatrixProps {
   now: Date;
   activeTimeZone: string;
   localTimeZone: string;
+  localCityLabel?: string;
   pinnedCityIds: string[];
   onSwitchTimeZone: (tz: string) => void;
   onAddCity: (cityId: string) => void;
@@ -22,6 +23,7 @@ export const TimezoneMatrix: React.FC<TimezoneMatrixProps> = ({
   now,
   activeTimeZone,
   localTimeZone,
+  localCityLabel,
   pinnedCityIds,
   onSwitchTimeZone,
   onAddCity,
@@ -192,6 +194,9 @@ export const TimezoneMatrix: React.FC<TimezoneMatrixProps> = ({
           const isDaylight = cityParts.hour >= 7 && cityParts.hour < 19;
           const isWorkHour = cityParts.hour >= 9 && cityParts.hour < 18;
 
+          const isLocalTzMatch = city.timeZone === localTimeZone && Boolean(localCityLabel);
+          const displayCityName = isLocalTzMatch ? localCityLabel! : city.nameZh;
+
           return (
             <div
               key={city.id}
@@ -211,7 +216,7 @@ export const TimezoneMatrix: React.FC<TimezoneMatrixProps> = ({
                 >
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-sky-400 transition-colors">
-                      {city.nameZh}
+                      {displayCityName}
                     </span>
                     <span className="text-xs text-slate-400 dark:text-slate-500">
                       {city.countryZh}
@@ -223,6 +228,8 @@ export const TimezoneMatrix: React.FC<TimezoneMatrixProps> = ({
                     )}
                   </div>
                   <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono-tabular">
+                    <span>{city.timeZone}</span>
+                    <span aria-hidden="true">·</span>
                     <span>{cityParts.offsetLabel}</span>
                     <span aria-hidden="true">·</span>
                     <span>{diffHoursText}</span>

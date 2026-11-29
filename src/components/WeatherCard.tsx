@@ -12,12 +12,14 @@ interface WeatherCardProps {
   loading: boolean;
   error: string | null;
   cityLabel: string;
-  coordSource: 'gps' | 'city' | 'timezone-est';
+  timeZoneLabel?: string;
+  coordSource: 'gps' | 'manual' | 'city' | 'timezone-est';
   previewCondition: WeatherConditionType | null;
   skyAtmosphere: SkyAtmosphereInfo;
   onRefresh: () => void;
   onSelectPreviewCondition: (condition: WeatherConditionType | null) => void;
   onOpenWeatherPage?: () => void;
+  onOpenLocationPicker?: () => void;
 }
 
 const PREVIEW_OPTIONS: { id: WeatherConditionType | null; label: string }[] = [
@@ -33,12 +35,14 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
   loading,
   error,
   cityLabel,
+  timeZoneLabel,
   coordSource,
   previewCondition,
   skyAtmosphere,
   onRefresh,
   onSelectPreviewCondition,
   onOpenWeatherPage,
+  onOpenLocationPicker,
 }) => {
   const activeCondition: WeatherConditionType =
     previewCondition ?? weather?.condition ?? 'clear';
@@ -53,11 +57,30 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span className="font-semibold text-slate-900 dark:text-slate-100">当地实时天气</span>
             <span aria-hidden="true">·</span>
-            <span>{cityLabel}</span>
+            {onOpenLocationPicker ? (
+              <button
+                type="button"
+                onClick={onOpenLocationPicker}
+                title="点击切换或重新校准实际所在地"
+                className="font-medium text-blue-600 dark:text-sky-400 hover:underline"
+              >
+                {cityLabel}
+              </button>
+            ) : (
+              <span>{cityLabel}</span>
+            )}
+            {timeZoneLabel && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono-tabular">{timeZoneLabel}</span>
+              </>
+            )}
             <span aria-hidden="true">·</span>
             <span>
               {coordSource === 'gps'
                 ? 'GPS 实测位置'
+                : coordSource === 'manual'
+                ? '校准城市位置'
                 : coordSource === 'city'
                 ? '城市定位坐标'
                 : '时区估算位置'}

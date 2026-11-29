@@ -37,6 +37,7 @@ import { SevenDayObservationChart, ThreeDayTrendPanel } from './WeatherTrendChar
 interface WeatherPageProps {
   cityLabel: string;
   activeTimeZone: string;
+  timeZoneOffsetLabel?: string;
   solarInfo: SolarDaylightInfo;
   geoState: GeoLocationState;
   skyAtmosphere: SkyAtmosphereInfo;
@@ -44,6 +45,7 @@ interface WeatherPageProps {
   uiTheme: UiThemeStyle;
   onSelectPreviewCondition: (condition: WeatherConditionType | null) => void;
   onRequestGeolocation: () => void;
+  onOpenLocationPicker?: () => void;
   onBackToDashboard: () => void;
 }
 
@@ -59,6 +61,7 @@ const PREVIEW_OPTIONS: { id: WeatherConditionType | null; label: string }[] = [
 export const WeatherPage: React.FC<WeatherPageProps> = ({
   cityLabel,
   activeTimeZone,
+  timeZoneOffsetLabel,
   solarInfo,
   geoState,
   skyAtmosphere,
@@ -66,6 +69,7 @@ export const WeatherPage: React.FC<WeatherPageProps> = ({
   uiTheme,
   onSelectPreviewCondition,
   onRequestGeolocation,
+  onOpenLocationPicker,
   onBackToDashboard,
 }) => {
   const [unit, setUnit] = useState<TemperatureUnit>(() => {
@@ -192,14 +196,15 @@ export const WeatherPage: React.FC<WeatherPageProps> = ({
 
           <button
             type="button"
-            onClick={onRequestGeolocation}
+            onClick={onOpenLocationPicker ?? onRequestGeolocation}
+            title="点击校准 GPS 定位或切换实际城市"
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/85 dark:border-slate-800/85 bg-white/85 dark:bg-[#131A26]/85 backdrop-blur-md text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 transition-colors whitespace-nowrap shrink-0"
           >
             <LocateFixed className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
             <span>
               {geoState.status === 'locating'
                 ? '定位获取中...'
-                : `${cityLabel} · ${solarInfo.lat.toFixed(2)}°, ${solarInfo.lng.toFixed(2)}°`}
+                : `${cityLabel} · ${solarInfo.lat.toFixed(4)}°, ${solarInfo.lng.toFixed(4)}°`}
             </span>
           </button>
         </div>
@@ -310,7 +315,10 @@ export const WeatherPage: React.FC<WeatherPageProps> = ({
                     {cityLabel}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span className="font-mono-tabular">{activeTimeZone}</span>
+                  <span className="font-mono-tabular">
+                    {activeTimeZone}
+                    {timeZoneOffsetLabel ? ` ${timeZoneOffsetLabel}` : ''}
+                  </span>
                   <span aria-hidden="true">·</span>
                   <span>
                     天象阶段：{skyAtmosphere.phaseLabel} ({skyAtmosphere.luminancePercent}%)

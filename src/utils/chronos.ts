@@ -462,13 +462,135 @@ function formatMinutesAsClock(minsOfDay: number): string {
   return `${h}:${m}`;
 }
 
+export interface KnownGeoPlace {
+  city: string;
+  region?: string;
+  label: string;
+  timeZone: string;
+  lat: number;
+  lng: number;
+}
+
+export const MAJOR_CN_AND_GLOBAL_PLACES: KnownGeoPlace[] = [
+  { city: '武汉', region: '湖北', label: '武汉 (湖北)', timeZone: 'Asia/Shanghai', lat: 30.5928, lng: 114.3055 },
+  { city: '宜昌', region: '湖北', label: '宜昌 (湖北)', timeZone: 'Asia/Shanghai', lat: 30.6919, lng: 111.2865 },
+  { city: '襄阳', region: '湖北', label: '襄阳 (湖北)', timeZone: 'Asia/Shanghai', lat: 32.009, lng: 112.1225 },
+  { city: '荆州', region: '湖北', label: '荆州 (湖北)', timeZone: 'Asia/Shanghai', lat: 30.3352, lng: 112.2397 },
+  { city: '黄石', region: '湖北', label: '黄石 (湖北)', timeZone: 'Asia/Shanghai', lat: 30.1997, lng: 115.0389 },
+  { city: '北京', label: '北京', timeZone: 'Asia/Shanghai', lat: 39.9042, lng: 116.4074 },
+  { city: '上海', label: '上海', timeZone: 'Asia/Shanghai', lat: 31.2304, lng: 121.4737 },
+  { city: '广州', region: '广东', label: '广州 (广东)', timeZone: 'Asia/Shanghai', lat: 23.1291, lng: 113.2644 },
+  { city: '深圳', region: '广东', label: '深圳 (广东)', timeZone: 'Asia/Shanghai', lat: 22.5431, lng: 114.0579 },
+  { city: '珠海', region: '广东', label: '珠海 (广东)', timeZone: 'Asia/Shanghai', lat: 22.271, lng: 113.5767 },
+  { city: '东莞', region: '广东', label: '东莞 (广东)', timeZone: 'Asia/Shanghai', lat: 23.0207, lng: 113.7518 },
+  { city: '佛山', region: '广东', label: '佛山 (广东)', timeZone: 'Asia/Shanghai', lat: 23.0215, lng: 113.1214 },
+  { city: '成都', region: '四川', label: '成都 (四川)', timeZone: 'Asia/Shanghai', lat: 30.5728, lng: 104.0668 },
+  { city: '重庆', label: '重庆', timeZone: 'Asia/Shanghai', lat: 29.563, lng: 106.5516 },
+  { city: '杭州', region: '浙江', label: '杭州 (浙江)', timeZone: 'Asia/Shanghai', lat: 30.2741, lng: 120.1551 },
+  { city: '宁波', region: '浙江', label: '宁波 (浙江)', timeZone: 'Asia/Shanghai', lat: 29.8683, lng: 121.544 },
+  { city: '温州', region: '浙江', label: '温州 (浙江)', timeZone: 'Asia/Shanghai', lat: 27.9943, lng: 120.6994 },
+  { city: '南京', region: '江苏', label: '南京 (江苏)', timeZone: 'Asia/Shanghai', lat: 32.0603, lng: 118.7969 },
+  { city: '苏州', region: '江苏', label: '苏州 (江苏)', timeZone: 'Asia/Shanghai', lat: 31.2989, lng: 120.5853 },
+  { city: '无锡', region: '江苏', label: '无锡 (江苏)', timeZone: 'Asia/Shanghai', lat: 31.4912, lng: 120.3119 },
+  { city: '徐州', region: '江苏', label: '徐州 (江苏)', timeZone: 'Asia/Shanghai', lat: 34.2044, lng: 117.2858 },
+  { city: '西安', region: '陕西', label: '西安 (陕西)', timeZone: 'Asia/Shanghai', lat: 34.3416, lng: 108.9398 },
+  { city: '长沙', region: '湖南', label: '长沙 (湖南)', timeZone: 'Asia/Shanghai', lat: 28.2282, lng: 112.9388 },
+  { city: '郑州', region: '河南', label: '郑州 (河南)', timeZone: 'Asia/Shanghai', lat: 34.7466, lng: 113.6253 },
+  { city: '洛阳', region: '河南', label: '洛阳 (河南)', timeZone: 'Asia/Shanghai', lat: 34.6197, lng: 112.454 },
+  { city: '合肥', region: '安徽', label: '合肥 (安徽)', timeZone: 'Asia/Shanghai', lat: 31.8206, lng: 117.2272 },
+  { city: '南昌', region: '江西', label: '南昌 (江西)', timeZone: 'Asia/Shanghai', lat: 28.6829, lng: 115.8582 },
+  { city: '天津', label: '天津', timeZone: 'Asia/Shanghai', lat: 39.0842, lng: 117.201 },
+  { city: '沈阳', region: '辽宁', label: '沈阳 (辽宁)', timeZone: 'Asia/Shanghai', lat: 41.8057, lng: 123.4315 },
+  { city: '大连', region: '辽宁', label: '大连 (辽宁)', timeZone: 'Asia/Shanghai', lat: 38.914, lng: 121.6147 },
+  { city: '长春', region: '吉林', label: '长春 (吉林)', timeZone: 'Asia/Shanghai', lat: 43.8171, lng: 125.3235 },
+  { city: '哈尔滨', region: '黑龙江', label: '哈尔滨 (黑龙江)', timeZone: 'Asia/Shanghai', lat: 45.8038, lng: 126.5349 },
+  { city: '济南', region: '山东', label: '济南 (山东)', timeZone: 'Asia/Shanghai', lat: 36.6512, lng: 117.1201 },
+  { city: '青岛', region: '山东', label: '青岛 (山东)', timeZone: 'Asia/Shanghai', lat: 36.0671, lng: 120.3826 },
+  { city: '烟台', region: '山东', label: '烟台 (山东)', timeZone: 'Asia/Shanghai', lat: 37.4638, lng: 121.4479 },
+  { city: '福州', region: '福建', label: '福州 (福建)', timeZone: 'Asia/Shanghai', lat: 26.0745, lng: 119.2965 },
+  { city: '厦门', region: '福建', label: '厦门 (福建)', timeZone: 'Asia/Shanghai', lat: 24.4798, lng: 118.0894 },
+  { city: '泉州', region: '福建', label: '泉州 (福建)', timeZone: 'Asia/Shanghai', lat: 24.8741, lng: 118.6757 },
+  { city: '昆明', region: '云南', label: '昆明 (云南)', timeZone: 'Asia/Shanghai', lat: 24.8801, lng: 102.8329 },
+  { city: '贵阳', region: '贵州', label: '贵阳 (贵州)', timeZone: 'Asia/Shanghai', lat: 26.647, lng: 106.6302 },
+  { city: '南宁', region: '广西', label: '南宁 (广西)', timeZone: 'Asia/Shanghai', lat: 22.817, lng: 108.3665 },
+  { city: '海口', region: '海南', label: '海口 (海南)', timeZone: 'Asia/Shanghai', lat: 20.044, lng: 110.1983 },
+  { city: '三亚', region: '海南', label: '三亚 (海南)', timeZone: 'Asia/Shanghai', lat: 18.2528, lng: 109.5119 },
+  { city: '太原', region: '山西', label: '太原 (山西)', timeZone: 'Asia/Shanghai', lat: 37.8706, lng: 112.5489 },
+  { city: '石家庄', region: '河北', label: '石家庄 (河北)', timeZone: 'Asia/Shanghai', lat: 38.0428, lng: 114.5149 },
+  { city: '兰州', region: '甘肃', label: '兰州 (甘肃)', timeZone: 'Asia/Shanghai', lat: 36.0611, lng: 103.8343 },
+  { city: '呼和浩特', region: '内蒙古', label: '呼和浩特 (内蒙古)', timeZone: 'Asia/Shanghai', lat: 40.8424, lng: 111.7492 },
+  { city: '乌鲁木齐', region: '新疆', label: '乌鲁木齐 (新疆)', timeZone: 'Asia/Shanghai', lat: 43.8256, lng: 87.6168 },
+  { city: '银川', region: '宁夏', label: '银川 (宁夏)', timeZone: 'Asia/Shanghai', lat: 38.4872, lng: 106.2309 },
+  { city: '西宁', region: '青海', label: '西宁 (青海)', timeZone: 'Asia/Shanghai', lat: 36.6171, lng: 101.7782 },
+  { city: '拉萨', region: '西藏', label: '拉萨 (西藏)', timeZone: 'Asia/Shanghai', lat: 29.6525, lng: 91.1721 },
+  { city: '香港', label: '香港', timeZone: 'Asia/Hong_Kong', lat: 22.3193, lng: 114.1694 },
+  { city: '澳门', label: '澳门', timeZone: 'Asia/Macau', lat: 22.1987, lng: 113.5439 },
+  { city: '台北', region: '台湾', label: '台北 (台湾)', timeZone: 'Asia/Taipei', lat: 25.033, lng: 121.5654 },
+  { city: '高雄', region: '台湾', label: '高雄 (台湾)', timeZone: 'Asia/Taipei', lat: 22.6273, lng: 120.3014 },
+];
+
+function haversineDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function guessNearestCityFromCoords(
+  lat: number,
+  lng: number,
+  maxDistanceKm = 120
+): { cityLabel: string; shortCity: string; regionLabel?: string; timeZone?: string } | null {
+  let bestDist = Infinity;
+  let bestMatch: { cityLabel: string; shortCity: string; regionLabel?: string; timeZone?: string } | null =
+    null;
+
+  for (const p of MAJOR_CN_AND_GLOBAL_PLACES) {
+    const d = haversineDistanceKm(lat, lng, p.lat, p.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      bestMatch = {
+        cityLabel: p.label,
+        shortCity: p.city,
+        regionLabel: p.region,
+        timeZone: p.timeZone,
+      };
+    }
+  }
+
+  for (const c of WORLD_CITIES) {
+    if (c.id === 'shanghai') continue; // avoid generic '北京 / 上海' label when matching exact coords
+    const d = haversineDistanceKm(lat, lng, c.lat, c.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      bestMatch = {
+        cityLabel: c.nameZh,
+        shortCity: c.nameZh,
+        regionLabel: c.countryZh,
+        timeZone: c.timeZone,
+      };
+    }
+  }
+
+  return bestDist <= maxDistanceKm ? bestMatch : null;
+}
+
 export function resolveCoordinatesForTimeZone(
   timeZone: string,
   gpsCoords?: { lat: number; lng: number },
-  isLocalTz?: boolean
-): { lat: number; lng: number; source: 'gps' | 'city' | 'timezone-est' } {
+  isLocalTz?: boolean,
+  coordSourceOverride?: 'gps' | 'manual'
+): { lat: number; lng: number; source: 'gps' | 'manual' | 'city' | 'timezone-est' } {
   if (isLocalTz && gpsCoords) {
-    return { lat: gpsCoords.lat, lng: gpsCoords.lng, source: 'gps' };
+    return {
+      lat: gpsCoords.lat,
+      lng: gpsCoords.lng,
+      source: coordSourceOverride ?? 'gps',
+    };
   }
   const matchedCity = WORLD_CITIES.find((c) => c.timeZone === timeZone);
   if (matchedCity) {
@@ -490,9 +612,15 @@ export function getSolarDaylightInfo(
   date: Date,
   timeZone: string,
   gpsCoords?: { lat: number; lng: number },
-  isLocalTz?: boolean
+  isLocalTz?: boolean,
+  coordSourceOverride?: 'gps' | 'manual'
 ): SolarDaylightInfo {
-  const { lat, lng, source } = resolveCoordinatesForTimeZone(timeZone, gpsCoords, isLocalTz);
+  const { lat, lng, source } = resolveCoordinatesForTimeZone(
+    timeZone,
+    gpsCoords,
+    isLocalTz,
+    coordSourceOverride
+  );
   const parts = getZonedDateParts(date, timeZone);
   const dayOfYear = getDayOfYear(parts.year, parts.month, parts.day);
   const daysInYear = isLeapYear(parts.year) ? 366 : 365;

@@ -11,6 +11,7 @@ import {
   WeatherConditionType,
   WeatherData,
 } from '../types/chronos';
+import { formatCityFromTimeZone, guessNearestCityFromCoords } from './chronos';
 
 export function formatTempValue(celsius: number, unit: TemperatureUnit, decimals = 1): number {
   const val = unit === 'F' ? celsius * (9 / 5) + 32 : celsius;
@@ -327,6 +328,141 @@ export async function fetchCompareCityWeather(
   };
 }
 
+function cleanZhRegionName(raw?: string): string {
+  if (!raw) return '';
+  let s = raw.trim();
+  if (!s) return '';
+  // Normalize slash bilingual forms like "东京都/東京都"
+  if (s.includes('/')) {
+    s = s.split('/')[0].trim();
+  }
+  if (/[\u4e00-\u9fa5]/.test(s)) {
+    s = s.replace(/(维吾尔自治区|回族自治区|壮族自治区|自治区|特别行政区|省|市)$/, '');
+  }
+  return s.trim();
+}
+
+function cleanZhCityName(raw?: string): string {
+  if (!raw) return '';
+  let s = raw.trim();
+  if (!s) return '';
+  if (s.includes('/')) {
+    s = s.split('/')[0].trim();
+  }
+  if (/[\u4e00-\u9fa5]/.test(s) && s.length >= 3) {
+    s = s.replace(/(市|地区|自治州|盟)$/, '');
+  }
+  return s.trim();
+}
+
+export function formatCityAndRegion(cityRaw: string, stateRaw?: string): {
+  cityLabel: string;
+  shortCity: string;
+  regionLabel?: string;
+} {
+  const shortCity = cleanZhCityName(cityRaw) || cityRaw.trim();
+  const shortRegion = cleanZhRegionName(stateRaw);
+  const showRegion =
+    Boolean(shortRegion) &&
+    shortRegion !== shortCity &&
+    !shortCity.includes(shortRegion) &&
+    !shortRegion.includes(shortCity);
+
+  return {
+    cityLabel: showRegion ? `${shortCity} (${shortRegion})` : shortCity,
+    shortCity,
+    regionLabel: showRegion ? shortRegion : undefined,
+  };
+}
+
+export async function reverseGeocodeLocation(
+  lat: number,
+  lng: number,
+  fallbackTimeZone: string,
+  signal?: AbortSignal
+): Promise<{ cityLabel: string; shortCity: string; regionLabel?: string }> {
+  // 1. Primary: Photon (CORS *, clean Chinese city/state fields)
+  try {
+    const res = await fetch(
+      `https://photon.komoot.io/reverse?lon=${lng.toFixed(5)}&lat=${lat.toFixed(5)}`,
+      { signal }
+    );
+    if (res.ok) {
+      const json = await res.json();
+      const props = json?.features?.[0]?.properties;
+      if (props) {
+        const rawCity =
+          props.city || props.county || props.town || props.village || props.district || props.name;
+        const rawState = props.state;
+        if (typeof rawCity === 'string' && rawCity.trim()) {
+          // If Photon returns a district in a Chinese municipality where state is e.g. "北京市", check
+          const cleanC = cleanZhCityName(rawCity);
+          const cleanS = cleanZhRegionName(typeof rawState === 'string' ? rawState : undefined);
+          if (cleanC) {
+            return formatCityAndRegion(cleanC, cleanS);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') throw err;
+  }
+
+  // 2. Secondary: OpenStreetMap Nominatim (zoom=8, parses display_name for Chinese prefecture cities like "武汉市")
+  try {
+    const params = new URLSearchParams({
+      format: 'jsonv2',
+      lat: lat.toFixed(5),
+      lon: lng.toFixed(5),
+      zoom: '8',
+      'accept-language': 'zh-CN',
+    });
+    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?${params.toString()}`, {
+      signal,
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const addr = json?.address || {};
+      const displayName = String(json?.display_name || '');
+      const displayParts = displayName
+        .split(',')
+        .map((p: string) => p.trim())
+        .filter(Boolean);
+
+      // In China, Nominatim puts "汉阳区" in address.city while "武汉市" sits right before "湖北省" in display_name
+      const cityPartFromDisplay = displayParts.find(
+        (p: string) => /(市|自治州|地区|盟)$/.test(p) && !/(省|区|县)$/.test(p)
+      );
+      const rawCity =
+        cityPartFromDisplay ||
+        addr.city ||
+        addr.town ||
+        addr.municipality ||
+        addr.county ||
+        addr.state;
+      const rawState = addr.state;
+      if (typeof rawCity === 'string' && rawCity.trim()) {
+        return formatCityAndRegion(rawCity, typeof rawState === 'string' ? rawState : undefined);
+      }
+    }
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') throw err;
+  }
+
+  // 3. Offline spatial fallback (covers major Chinese & global cities cleanly)
+  const localMatch = guessNearestCityFromCoords(lat, lng, 250);
+  if (localMatch) {
+    return {
+      cityLabel: localMatch.cityLabel,
+      shortCity: localMatch.shortCity,
+      regionLabel: localMatch.regionLabel,
+    };
+  }
+
+  const tzCity = formatCityFromTimeZone(fallbackTimeZone);
+  return { cityLabel: tzCity, shortCity: tzCity };
+}
+
 export async function searchCitiesByName(
   query: string,
   signal?: AbortSignal
@@ -351,14 +487,20 @@ export async function searchCitiesByName(
       (r: Record<string, unknown>) =>
         typeof r.latitude === 'number' && typeof r.longitude === 'number' && typeof r.name === 'string'
     )
-    .map((r: Record<string, unknown>) => ({
-      id: `geo-${r.id}`,
-      nameZh: r.admin1 && r.admin1 !== r.name ? `${r.name} (${r.admin1})` : String(r.name),
-      countryZh: String(r.country || r.country_code || ''),
-      timeZone: String(r.timezone || 'auto'),
-      lat: Number((r.latitude as number).toFixed(4)),
-      lng: Number((r.longitude as number).toFixed(4)),
-    }));
+    .map((r: Record<string, unknown>) => {
+      const formatted = formatCityAndRegion(
+        String(r.name),
+        typeof r.admin1 === 'string' ? r.admin1 : undefined
+      );
+      return {
+        id: `geo-${r.id}`,
+        nameZh: formatted.cityLabel,
+        countryZh: String(r.country || r.country_code || ''),
+        timeZone: String(r.timezone || 'auto'),
+        lat: Number((r.latitude as number).toFixed(4)),
+        lng: Number((r.longitude as number).toFixed(4)),
+      };
+    });
 }
 
 function lerp(a: number, b: number, t: number): number {

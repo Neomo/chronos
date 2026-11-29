@@ -151,6 +151,8 @@ export const DaylightCard: React.FC<DaylightCardProps> = ({
             <span>
               {solarInfo.source === 'gps'
                 ? 'GPS 实测坐标'
+                : solarInfo.source === 'manual'
+                ? '校准城市坐标'
                 : solarInfo.source === 'city'
                 ? '城市天文坐标'
                 : '时区估算坐标'}
