@@ -3,8 +3,10 @@ import {
   LocateFixed,
   Maximize2,
   Moon,
+  NotebookPen,
   PanelBottomOpen,
   PictureInPicture2,
+  Sparkles,
   Sun,
   SunMoon,
 } from 'lucide-react';
@@ -15,6 +17,8 @@ import { DaylightCard } from './components/DaylightCard';
 import { DayProgressBar } from './components/DayProgressBar';
 import { DesktopWidgetOverlay } from './components/DesktopWidgetOverlay';
 import { FullscreenClock } from './components/FullscreenClock';
+import { LooseleafHighlighter, LooseleafTape } from './components/LooseleafDecor';
+import { LooseleafStickerSvg } from './components/LooseleafStickerSvg';
 import { MoonPhaseSvg } from './components/MoonPhaseSvg';
 import { PomodoroTimer } from './components/PomodoroTimer';
 import { TaskTracker } from './components/TaskTracker';
@@ -30,6 +34,7 @@ import {
   PomodoroSettings,
   TaskItem,
   ThemeMode,
+  UiThemeStyle,
   WeatherConditionType,
   WeatherData,
 } from './types/chronos';
@@ -138,13 +143,58 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Anniversaries & Countdowns state
+  // Anniversaries & Countdowns state (+ Trash bin)
   const [anniversaries, setAnniversaries] = useState<AnniversaryItem[]>(() =>
     loadStorage('chronoatlas_anniversaries', DEFAULT_ANNIVERSARIES)
   );
+  const [trashedAnniversaries, setTrashedAnniversaries] = useState<AnniversaryItem[]>(() =>
+    loadStorage('chronoatlas_anniversaries_trash', [])
+  );
+
   useEffect(() => {
     localStorage.setItem('chronoatlas_anniversaries', JSON.stringify(anniversaries));
   }, [anniversaries]);
+
+  useEffect(() => {
+    localStorage.setItem('chronoatlas_anniversaries_trash', JSON.stringify(trashedAnniversaries));
+  }, [trashedAnniversaries]);
+
+  const handleAddAnniversary = (item: Omit<AnniversaryItem, 'id' | 'createdAt'>): string => {
+    const id = `ann-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const nextItem: AnniversaryItem = {
+      ...item,
+      id,
+      createdAt: new Date().toISOString(),
+    };
+    setAnniversaries((prev) => [nextItem, ...prev]);
+    return id;
+  };
+
+  const handleMoveAnniversaryToTrash = (id: string) => {
+    const target = anniversaries.find((a) => a.id === id);
+    if (!target) return;
+    setAnniversaries((prev) => prev.filter((a) => a.id !== id));
+    setTrashedAnniversaries((prev) => [
+      { ...target, deletedAt: new Date().toISOString() },
+      ...prev.filter((a) => a.id !== id),
+    ]);
+  };
+
+  const handleRestoreAnniversary = (id: string) => {
+    const target = trashedAnniversaries.find((a) => a.id === id);
+    if (!target) return;
+    const { deletedAt: _deletedAt, ...restored } = target;
+    setTrashedAnniversaries((prev) => prev.filter((a) => a.id !== id));
+    setAnniversaries((prev) => [restored, ...prev.filter((a) => a.id !== id)]);
+  };
+
+  const handlePermanentDeleteAnniversary = (id: string) => {
+    setTrashedAnniversaries((prev) => prev.filter((a) => a.id !== id));
+  };
+
+  const handleEmptyAnniversaryTrash = () => {
+    setTrashedAnniversaries([]);
+  };
 
   // Theme mode: 'auto' (follows solar time-of-day luminance), 'light', or 'dark'
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
@@ -159,6 +209,28 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('chronoatlas_theme_mode', themeMode);
   }, [themeMode]);
+
+  // UI Theme style: 'chronos' (流光极简) | 'looseleaf' (Looseleaf 手帐纸笺)
+  // Anniversaries page defaults to 'looseleaf' per user brief; Dashboard supports instant toggle.
+  const [dashboardTheme, setDashboardTheme] = useState<UiThemeStyle>(() => {
+    const saved = localStorage.getItem('chronoatlas_dashboard_theme');
+    return saved === 'looseleaf' || saved === 'chronos' ? saved : 'chronos';
+  });
+  const [anniversaryTheme, setAnniversaryTheme] = useState<UiThemeStyle>(() => {
+    const saved = localStorage.getItem('chronoatlas_anniversary_theme');
+    return saved === 'looseleaf' || saved === 'chronos' ? saved : 'looseleaf';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('chronoatlas_dashboard_theme', dashboardTheme);
+  }, [dashboardTheme]);
+
+  useEffect(() => {
+    localStorage.setItem('chronoatlas_anniversary_theme', anniversaryTheme);
+  }, [anniversaryTheme]);
+
+  const effectiveUiTheme: UiThemeStyle =
+    activePage === 'anniversaries' ? anniversaryTheme : dashboardTheme;
 
   // Active Timezone & Geolocation
   const [activeTimeZone, setActiveTimeZone] = useState<string>(() =>
@@ -590,16 +662,23 @@ export default function App() {
   );
 
   return (
-    <div className="relative min-h-screen flex flex-col text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Dynamic Time-of-Day Luminance & Weather Ambient Canvas */}
-      <WeatherAmbientBackground
-        skyAtmosphere={skyAtmosphere}
-        condition={activeWeatherCondition}
-        cloudCover={activeCloudCover}
-      />
+    <div
+      data-ui-theme={effectiveUiTheme}
+      className={`relative min-h-screen flex flex-col text-slate-900 dark:text-slate-100 transition-colors ${
+        effectiveUiTheme === 'looseleaf' ? 'll-desk-surface ll-dash-wrap' : ''
+      }`}
+    >
+      {/* Dynamic Time-of-Day Luminance & Weather Ambient Canvas (Chronos Glass Mode) */}
+      {effectiveUiTheme === 'chronos' && (
+        <WeatherAmbientBackground
+          skyAtmosphere={skyAtmosphere}
+          condition={activeWeatherCondition}
+          cloudCover={activeCloudCover}
+        />
+      )}
 
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 bg-white/75 dark:bg-[#0B0F17]/75 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70">
+      <header className="ll-header-bar sticky top-0 z-30 bg-white/75 dark:bg-[#0B0F17]/75 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single-element brand wordmark */}
           <a
@@ -722,20 +801,19 @@ export default function App() {
         {activePage === 'anniversaries' ? (
           <AnniversariesPage
             items={anniversaries}
+            trashedItems={trashedAnniversaries}
             now={now}
             timeZone={activeTimeZone}
-            onAddItem={(item) =>
-              setAnniversaries((prev) => [
-                { ...item, id: `ann-${Date.now()}`, createdAt: new Date().toISOString() },
-                ...prev,
-              ])
-            }
+            uiTheme={anniversaryTheme}
+            onChangeUiTheme={setAnniversaryTheme}
+            onAddItem={handleAddAnniversary}
             onUpdateItem={(updated) =>
               setAnniversaries((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
             }
-            onDeleteItem={(id) =>
-              setAnniversaries((prev) => prev.filter((a) => a.id !== id))
-            }
+            onMoveToTrash={handleMoveAnniversaryToTrash}
+            onRestoreFromTrash={handleRestoreAnniversary}
+            onPermanentDelete={handlePermanentDeleteAnniversary}
+            onEmptyTrash={handleEmptyAnniversaryTrash}
             onBackToDashboard={() => navigateToDashboard('overview')}
           />
         ) : (
@@ -823,6 +901,38 @@ export default function App() {
               <span>桌面小窗</span>
             </button>
 
+            {/* UI Interface Theme Switcher (Looseleaf 手帐 vs 流光极简) */}
+            <div
+              className="flex items-center gap-0.5 p-1 rounded-lg bg-white/75 dark:bg-slate-800/75 backdrop-blur-md border border-slate-200/70 dark:border-slate-700/70"
+              role="group"
+              aria-label="切换全站界面风格"
+            >
+              <button
+                type="button"
+                onClick={() => setDashboardTheme('looseleaf')}
+                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  dashboardTheme === 'looseleaf'
+                    ? 'bg-[#2a2420] text-[#fbf8f1] dark:bg-[#f8dc4c] dark:text-[#2a2420] shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                }`}
+              >
+                <NotebookPen className="w-3.5 h-3.5" />
+                <span>Looseleaf 纸笺</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDashboardTheme('chronos')}
+                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  dashboardTheme === 'chronos'
+                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>流光极简</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={cycleThemeMode}
@@ -857,8 +967,23 @@ export default function App() {
         {/* Primary Chronology Hero & Astronomical Matrix */}
         <section
           aria-label="当前位置精确时间与天文历法指标"
-          className="rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-6 sm:p-8"
+          className={`relative rounded-xl bg-white/88 dark:bg-[#131A26]/86 backdrop-blur-md border border-slate-200/85 dark:border-slate-800/85 p-6 sm:p-8 ${
+            effectiveUiTheme === 'looseleaf' ? 'll-paper-card mt-2' : ''
+          }`}
         >
+          {effectiveUiTheme === 'looseleaf' && (
+            <>
+              <LooseleafTape className="absolute -top-2.5 left-10 z-10" rotate={-2.5} />
+              <LooseleafTape className="hidden sm:inline-block absolute -top-2.5 right-14 z-10" rotate={3} />
+              <div
+                aria-hidden="true"
+                className="hidden sm:block absolute -top-5 right-3 z-10 pointer-events-none select-none rotate-6"
+              >
+                <LooseleafStickerSvg stickerId="stubby-wave" size={44} />
+              </div>
+            </>
+          )}
+
           {/* Clock Hero Row */}
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 pb-8 border-b border-slate-200/80 dark:border-slate-800/80">
             <div className="space-y-3">
@@ -875,7 +1000,12 @@ export default function App() {
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-display font-bold tracking-tight text-slate-950 dark:text-white text-balance">
-                {timeParts.formattedDate} · {calendarMetrics.weekdayZh}
+                {timeParts.formattedDate} ·{' '}
+                {effectiveUiTheme === 'looseleaf' ? (
+                  <LooseleafHighlighter>{calendarMetrics.weekdayZh}</LooseleafHighlighter>
+                ) : (
+                  calendarMetrics.weekdayZh
+                )}
               </h1>
 
               <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -1094,7 +1224,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="relative z-10 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/55 dark:bg-[#0B0F17]/55 backdrop-blur-sm py-6 mt-6">
+      <footer className="ll-footer-bar relative z-10 border-t border-slate-200/70 dark:border-slate-800/70 bg-white/55 dark:bg-[#0B0F17]/55 backdrop-blur-sm py-6 mt-6">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
           <span>时序纪 ChronoAtlas · 个人时间管理与天文时区分析枢纽</span>
           <span>数据仅存储于本地浏览器，支持随时导出归档</span>

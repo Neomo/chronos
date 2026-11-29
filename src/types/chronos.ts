@@ -196,11 +196,20 @@ export interface SkyAtmosphereInfo {
   isDaylight: boolean;
 }
 
+export type UiThemeStyle = 'looseleaf' | 'chronos';
+
 export type AnniversaryType = 'countdown' | 'anniversary';
 
 export type CardMaterialStyle = 'stamp' | 'ticket' | 'paper' | 'glass' | 'metal' | 'minimal';
 
-export type CardShapeType = 'rounded' | 'square' | 'circle' | 'arch';
+export type CardShapeType =
+  | 'rounded'
+  | 'square'
+  | 'circle'
+  | 'arch'
+  | 'sun'
+  | 'triangle'
+  | 'heart';
 
 export type NumberFontType =
   | 'geometric'
@@ -209,6 +218,16 @@ export type NumberFontType =
   | 'condensed'
   | 'handwritten'
   | 'avantgarde';
+
+export interface CardSticker {
+  uid: string;
+  stickerId: string;
+  x: number; // 0..100 percentage across card width
+  y: number; // 0..100 percentage across card height
+  scale: number; // 0.55..1.6
+  rotation: number; // -45..45 degrees
+  side: 'front' | 'back';
+}
 
 export interface AnniversaryItem {
   id: string;
@@ -222,5 +241,7 @@ export interface AnniversaryItem {
   cardStyle: CardMaterialStyle;
   cardShape: CardShapeType;
   numberFont: NumberFontType;
+  stickers?: CardSticker[];
   createdAt: string;
+  deletedAt?: string;
 }

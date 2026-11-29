@@ -1,11 +1,46 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: 'Kevin Sans';
+  src: url('/fonts/KevinSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kevin Sans';
+  src: url('/fonts/KevinSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Kevin Sans Hand';
+  src: url('/fonts/KevinSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 92%;
+}
+
+@font-face {
+  font-family: 'Kevin Sans Hand';
+  src: url('/fonts/KevinSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 92%;
+}
+
 @layer base {
   :root {
     --font-display: 'Outfit', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
     --font-sans: 'Plus Jakarta Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-ll-hand: 'Kevin Sans Hand', 'Kevin Sans', 'Plus Jakarta Sans', 'PingFang SC', sans-serif;
   }
 
   body {
@@ -21,6 +56,164 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+
+  .font-looseleaf {
+    font-family: var(--font-ll-hand);
+  }
+}
+
+/* ============================================================
+   Looseleaf Theme System (inspired by kevintngo/looseleaf)
+   ============================================================ */
+[data-ui-theme="looseleaf"] {
+  --ll-desk: #a8c8bb;
+  --ll-desk-deep: #93b4a7;
+  --ll-paper: #f8f5ee;
+  --ll-paper-shade: #ece6da;
+  --ll-slip: #fbf8f1;
+  --ll-card: #fbf6e9;
+  --ll-graph: #f4f7ef;
+  --ll-kraft: #dcc8a3;
+  --ll-pad: #f8f2de;
+  --ll-photo: #fffdf6;
+  --ll-ink: #2a2420;
+  --ll-ink-soft: #4a423b;
+  --ll-ink-muted: #5a554e;
+  --ll-ink-you: #2c4f9e;
+  --ll-marker: #df6b3c;
+  --ll-hi: #f8dc4c;
+  --ll-red: #c2412d;
+  --ll-green: #3b7a4b;
+  --ll-pencil-mark: #8e887f;
+  --ll-tape: rgba(246, 244, 236, 0.62);
+  --ll-tape-edge: rgba(140, 135, 120, 0.38);
+  --ll-sticky-yellow: #f7e38a;
+  --ll-sticky-blue: #bcd8f0;
+  --ll-sticky-pink: #f6b8b0;
+  --ll-sticky-green: #cfe6a8;
+  --ll-shadow-paper:
+    0 1px 1.5px rgba(58, 44, 30, 0.18),
+    0 3px 6px -1px rgba(58, 44, 30, 0.1),
+    0 12px 22px -8px rgba(58, 44, 30, 0.2);
+  --ll-shadow-card:
+    0 1px 1.5px rgba(58, 44, 30, 0.2),
+    0 7px 14px -5px rgba(58, 44, 30, 0.24);
+  --ll-shadow-sticky:
+    0 1px 1px rgba(58, 44, 30, 0.2),
+    0 9px 10px -7px rgba(58, 44, 30, 0.34);
+}
+
+.dark [data-ui-theme="looseleaf"] {
+  --ll-desk: #18231f;
+  --ll-desk-deep: #111916;
+  --ll-paper: #1f221f;
+  --ll-paper-shade: #272b27;
+  --ll-slip: #242824;
+  --ll-card: #252722;
+  --ll-graph: #1d221e;
+  --ll-kraft: #3e3427;
+  --ll-pad: #27251d;
+  --ll-photo: #2b2d29;
+  --ll-ink: #f0ebe0;
+  --ll-ink-soft: #d5cfc3;
+  --ll-ink-muted: #aba498;
+  --ll-ink-you: #7ea8ff;
+  --ll-marker: #ee8255;
+  --ll-hi: rgba(248, 220, 76, 0.28);
+  --ll-red: #e56b59;
+  --ll-green: #69b87d;
+  --ll-pencil-mark: #6a665f;
+  --ll-tape: rgba(245, 240, 225, 0.16);
+  --ll-tape-edge: rgba(245, 240, 225, 0.22);
+  --ll-sticky-yellow: #4b4322;
+  --ll-sticky-blue: #22384b;
+  --ll-sticky-pink: #4a2826;
+  --ll-sticky-green: #263d28;
+  --ll-shadow-paper:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 12px 26px -10px rgba(0, 0, 0, 0.55);
+  --ll-shadow-card:
+    0 2px 4px rgba(0, 0, 0, 0.38),
+    0 10px 20px -6px rgba(0, 0, 0, 0.5);
+}
+
+[data-ui-theme="looseleaf"].ll-desk-surface {
+  background-color: var(--ll-desk);
+  background-image:
+    radial-gradient(ellipse 120% 100% at 50% 38%, transparent 56%, rgba(42, 36, 32, 0.12) 100%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0px, rgba(255, 255, 255, 0.04) 1px, transparent 1px, transparent 6px),
+    repeating-linear-gradient(90deg, rgba(42, 36, 32, 0.03) 0px, rgba(42, 36, 32, 0.03) 1px, transparent 1px, transparent 6px);
+  color: var(--ll-ink);
+}
+
+[data-ui-theme="looseleaf"] .ll-paper-card {
+  background-color: var(--ll-paper) !important;
+  color: var(--ll-ink) !important;
+  border-color: color-mix(in srgb, var(--ll-pencil-mark) 55%, transparent) !important;
+  box-shadow: var(--ll-shadow-paper);
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--ll-pencil-mark) 28%, transparent) 0.75px, transparent 0.75px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 48%);
+  background-size: 16px 16px, 100% 100%;
+}
+
+.dark [data-ui-theme="looseleaf"] .ll-paper-card {
+  background-image:
+    radial-gradient(rgba(240, 235, 224, 0.08) 0.75px, transparent 0.75px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.03), transparent 55%);
+}
+
+[data-ui-theme="looseleaf"] .ll-paper-card h1,
+[data-ui-theme="looseleaf"] .ll-paper-card h2,
+[data-ui-theme="looseleaf"] .ll-paper-card h3,
+[data-ui-theme="looseleaf"] .ll-header-bar {
+  font-family: var(--font-ll-hand);
+}
+
+[data-ui-theme="looseleaf"] .ll-header-bar,
+[data-ui-theme="looseleaf"] .ll-footer-bar {
+  background-color: color-mix(in srgb, var(--ll-slip) 92%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ll-pencil-mark) 48%, transparent) !important;
+  color: var(--ll-ink);
+}
+
+/* Dashboard unified Looseleaf skin over sections */
+[data-ui-theme="looseleaf"].ll-dash-wrap main > section,
+[data-ui-theme="looseleaf"].ll-dash-wrap main > div > div > div > section,
+[data-ui-theme="looseleaf"] .ll-dash-wrap main > section,
+[data-ui-theme="looseleaf"] .ll-dash-wrap main > div > div > div > section {
+  background-color: var(--ll-paper) !important;
+  border-color: color-mix(in srgb, var(--ll-pencil-mark) 55%, transparent) !important;
+  box-shadow: var(--ll-shadow-paper);
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--ll-pencil-mark) 22%, transparent) 0.7px, transparent 0.7px);
+  background-size: 18px 18px;
+}
+
+.dark [data-ui-theme="looseleaf"].ll-dash-wrap main > section,
+.dark [data-ui-theme="looseleaf"].ll-dash-wrap main > div > div > div > section,
+.dark [data-ui-theme="looseleaf"] .ll-dash-wrap main > section,
+.dark [data-ui-theme="looseleaf"] .ll-dash-wrap main > div > div > div > section {
+  background-image:
+    radial-gradient(rgba(240, 235, 224, 0.07) 0.7px, transparent 0.7px);
+}
+
+/* Corkboard / Looseleaf Gallery Mat */
+.ll-cork-gallery {
+  background-color: color-mix(in srgb, var(--ll-kraft) 42%, var(--ll-desk));
+  background-image:
+    radial-gradient(rgba(58, 44, 30, 0.065) 1px, transparent 1px),
+    radial-gradient(rgba(255, 253, 246, 0.25) 1px, transparent 1px);
+  background-size: 14px 14px, 22px 22px;
+  background-position: 0 0, 7px 7px;
+  box-shadow: inset 0 2px 12px rgba(58, 44, 30, 0.14);
+}
+
+.dark .ll-cork-gallery {
+  background-color: rgba(26, 30, 27, 0.65);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 16px 16px;
 }
 
 .tabular-nums {
@@ -117,26 +310,78 @@
   transform: rotateY(180deg);
 }
 
-/* Stamp perforated edge effect */
+/* Realistic Tactile Material Textures */
 .card-material-stamp {
-  --stamp-edge: radial-gradient(circle at 8px 8px, transparent 0, transparent 4px, currentColor 4.5px);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  background-image:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.06) 100%),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 2px, transparent 2px, transparent 5px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 8px 20px -6px rgba(15, 23, 42, 0.22);
+}
+
+.card-material-ticket {
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.14) 0%, transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0px, rgba(255, 255, 255, 0.02) 1px, transparent 1px, transparent 3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 10px 24px -8px rgba(15, 23, 42, 0.24);
 }
 
 .card-material-paper {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 27px,
-    rgba(148, 163, 184, 0.14) 28px
-  );
+  background-image:
+    radial-gradient(rgba(15, 23, 42, 0.05) 0.75px, transparent 0.75px),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 27px,
+      rgba(148, 163, 184, 0.16) 28px
+    );
+  background-size: 10px 10px, 100% 28px;
+  box-shadow:
+    inset 0 0 28px rgba(15, 23, 42, 0.06),
+    0 8px 20px -6px rgba(15, 23, 42, 0.16);
 }
 
 .card-material-metal {
+  background-image:
+    linear-gradient(
+      128deg,
+      rgba(255, 255, 255, 0.3) 0%,
+      rgba(255, 255, 255, 0.05) 36%,
+      rgba(0, 0, 0, 0.12) 58%,
+      rgba(255, 255, 255, 0.18) 84%,
+      rgba(0, 0, 0, 0.18) 100%
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0px,
+      rgba(255, 255, 255, 0.04) 1px,
+      rgba(0, 0, 0, 0.03) 1px,
+      rgba(0, 0, 0, 0.03) 3px
+    );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.28),
+    0 10px 24px -6px rgba(15, 23, 42, 0.26);
+}
+
+.card-material-glass {
   background-image: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.02) 45%,
-    rgba(0, 0, 0, 0.14) 100%
+    145deg,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(255, 255, 255, 0.12) 100%
   );
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.48),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.15),
+    0 12px 30px -8px rgba(15, 23, 42, 0.22);
+}
+
+.card-material-minimal {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 6px 18px -6px rgba(15, 23, 42, 0.14);
 }

@@ -32,7 +32,39 @@ export const CARD_SHAPES: { id: CardShapeType; label: string }[] = [
   { id: 'square', label: '正方卡片' },
   { id: 'circle', label: '圆形徽章' },
   { id: 'arch', label: '拱门卡片' },
+  { id: 'sun', label: '☀️ 太阳光芒' },
+  { id: 'triangle', label: '▲ 几何三角' },
+  { id: 'heart', label: '♥ 纪念爱心' },
 ];
+
+export function buildSunPathNormalized(rays = 16, outerR = 0.495, innerR = 0.41): string {
+  const cx = 0.5;
+  const cy = 0.5;
+  const total = rays * 2;
+  const cmds: string[] = [];
+  for (let i = 0; i < total; i++) {
+    const angle = (i * Math.PI) / rays - Math.PI / 2;
+    const rad = i % 2 === 0 ? outerR : innerR;
+    const x = cx + rad * Math.cos(angle);
+    const y = cy + rad * Math.sin(angle);
+    cmds.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(4)} ${y.toFixed(4)}`);
+  }
+  cmds.push('Z');
+  return cmds.join(' ');
+}
+
+export function getShapeSvgPathNormalized(shape: CardShapeType): string | null {
+  if (shape === 'sun') {
+    return buildSunPathNormalized(16, 0.495, 0.415);
+  }
+  if (shape === 'triangle') {
+    return 'M 0.455 0.068 Q 0.500 0.015 0.545 0.068 L 0.945 0.845 Q 0.980 0.915 0.900 0.915 L 0.100 0.915 Q 0.020 0.915 0.055 0.845 Z';
+  }
+  if (shape === 'heart') {
+    return 'M 0.500 0.910 C 0.150 0.690 0.030 0.460 0.030 0.290 C 0.030 0.130 0.160 0.045 0.300 0.045 C 0.395 0.045 0.468 0.105 0.500 0.175 C 0.532 0.105 0.605 0.045 0.700 0.045 C 0.840 0.045 0.970 0.130 0.970 0.290 C 0.970 0.460 0.850 0.690 0.500 0.910 Z';
+  }
+  return null;
+}
 
 export const NUMBER_FONTS: { id: NumberFontType; label: string; fontFamily: string }[] = [
   { id: 'geometric', label: '几何现代', fontFamily: "'Outfit', sans-serif" },
@@ -197,6 +229,10 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     cardStyle: 'ticket',
     cardShape: 'rounded',
     numberFont: 'condensed',
+    stickers: [
+      { uid: 'stk-d1-a', stickerId: 'fireworks', x: 85, y: 24, scale: 1.05, rotation: 8, side: 'front' },
+      { uid: 'stk-d1-b', stickerId: 'badge-pick', x: 16, y: 82, scale: 0.85, rotation: -8, side: 'front' },
+    ],
     createdAt: '2026-11-01T08:00:00.000Z',
   },
   {
@@ -211,6 +247,10 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     cardStyle: 'stamp',
     cardShape: 'square',
     numberFont: 'serif',
+    stickers: [
+      { uid: 'stk-d2-a', stickerId: 'stamp-approved', x: 74, y: 17, scale: 0.92, rotation: -6, side: 'front' },
+      { uid: 'stk-d2-b', stickerId: 'doodle-sun', x: 16, y: 84, scale: 0.9, rotation: -10, side: 'front' },
+    ],
     createdAt: '2026-11-02T09:00:00.000Z',
   },
   {
@@ -225,6 +265,10 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     cardStyle: 'metal',
     cardShape: 'circle',
     numberFont: 'mono',
+    stickers: [
+      { uid: 'stk-d3-a', stickerId: 'rocket', x: 82, y: 22, scale: 0.9, rotation: 10, side: 'front' },
+      { uid: 'stk-d3-b', stickerId: 'badge-top', x: 20, y: 82, scale: 0.85, rotation: -8, side: 'front' },
+    ],
     createdAt: '2026-11-03T10:00:00.000Z',
   },
   {
@@ -239,6 +283,10 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     cardStyle: 'paper',
     cardShape: 'arch',
     numberFont: 'handwritten',
+    stickers: [
+      { uid: 'stk-d4-a', stickerId: 'cake-slice', x: 79, y: 22, scale: 0.95, rotation: 6, side: 'front' },
+      { uid: 'stk-d4-b', stickerId: 'stubby-celebrate', x: 21, y: 82, scale: 0.85, rotation: -9, side: 'front' },
+    ],
     createdAt: '2026-11-04T11:00:00.000Z',
   },
 ];
