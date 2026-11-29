@@ -68,7 +68,7 @@ export const FestivalOverviewPanel: React.FC<FestivalOverviewPanelProps> = ({
 
   const [selectedYear, setSelectedYear] = useState<number>(currentYear);
   const [scope, setScope] = useState<'traditional' | 'all'>('traditional');
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   const [festivals, setFestivals] = useState<FestivalItem[]>([]);
   const [apiSources, setApiSources] = useState<string[]>([]);

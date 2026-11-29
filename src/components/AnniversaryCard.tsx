@@ -1,6 +1,18 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Pencil, RotateCcw, RotateCw, Share2, Sticker, Trash2, X } from 'lucide-react';
+import {
+  CalendarCheck2,
+  History,
+  Hourglass,
+  Pencil,
+  RotateCcw,
+  RotateCw,
+  Share2,
+  Sparkles,
+  Sticker,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { AnniversaryItem, CardSticker, UiThemeStyle } from '../types/chronos';
 import {
   computeAnniversaryMetrics,
@@ -65,12 +77,16 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
 
   const [draggingUid, setDraggingUid] = useState<string | null>(null);
   const cardContainerRef = useRef<HTMLDivElement | null>(null);
+  const flipContainerRef = useRef<HTMLDivElement | null>(null);
   const uniqueId = useId().replace(/:/g, '');
   const clipId = `shape-clip-${uniqueId}`;
 
   const metrics = computeAnniversaryMetrics(item, now, timeZone);
   const palette = getContrastPalette(item.bgColor);
   const numberFontFamily = getNumberFontFamily(item.numberFont);
+
+  const isPastCountdown = item.type === 'countdown' && metrics.signedDiffDays < 0;
+  const isUpcoming = metrics.signedDiffDays > 0;
 
   const shape = item.cardShape;
   const isCircle = shape === 'circle';
@@ -148,6 +164,9 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
 
   const handleStickerPointerDown = (e: React.PointerEvent<HTMLDivElement>, sticker: CardSticker) => {
     if (!stickerEditMode) return;
+    // Never capture pointer if user pressed the red X delete button inside the sticker
+    if ((e.target as HTMLElement | null)?.closest('button')) return;
+
     e.stopPropagation();
     e.preventDefault();
     onSelectSticker?.(sticker.uid);
@@ -158,16 +177,15 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
     target.setPointerCapture?.(e.pointerId);
 
     const updateFromClient = (clientX: number, clientY: number) => {
-      const container = cardContainerRef.current;
+      const container = flipContainerRef.current || cardContainerRef.current;
       if (!container || !onMoveSticker) return;
       const rect = container.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
+      // Note: On back face, outer flip container has rotateY(180deg) and back face also has rotateY(180deg),
+      // so screen X aligns directly with left% on both front (0deg) and back (360deg)!
       const rawX = ((clientX - rect.left) / rect.width) * 100;
       const rawY = ((clientY - rect.top) / rect.height) * 100;
-      // Mirror X when dragging on the back face (since rotateY(180deg) flips horizontal coordinate? Wait:
-      // getBoundingClientRect gives screen coordinates, and an element rotated 180deg has left% running right-to-left on screen!)
-      const mappedX = isFlipped ? 100 - rawX : rawX;
-      const clampedX = Number(Math.min(95, Math.max(5, mappedX)).toFixed(1));
+      const clampedX = Number(Math.min(95, Math.max(5, rawX)).toFixed(1));
       const clampedY = Number(Math.min(94, Math.max(6, rawY)).toFixed(1));
       onMoveSticker(item.id, sticker.uid, clampedX, clampedY);
     };
@@ -188,12 +206,14 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
     window.addEventListener('pointercancel', onUp);
   };
 
-  const renderStickerLayer = (stickers: CardSticker[]) => {
+  const renderStickerLayer = (stickers: CardSticker[], faceSide: 'front' | 'back') => {
     if (!stickers.length) return null;
+    const isActiveFace = (faceSide === 'back') === isFlipped;
+    const canInteract = stickerEditMode && isActiveFace;
     return (
       <div
         className={`absolute inset-0 z-30 ${
-          stickerEditMode ? 'pointer-events-auto' : 'pointer-events-none'
+          canInteract ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
       >
         {stickers.map((stk) => {
@@ -204,7 +224,7 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
               key={stk.uid}
               onPointerDown={(e) => handleStickerPointerDown(e, stk)}
               onClick={(e) => {
-                if (stickerEditMode) {
+                if (canInteract) {
                   e.stopPropagation();
                   onSelectSticker?.(stk.uid);
                 }
@@ -215,7 +235,7 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
                 transform: `translate(-50%, -50%) rotate(${stk.rotation}deg) scale(${stk.scale})`,
               }}
               className={`absolute select-none transition-shadow ${
-                stickerEditMode
+                canInteract
                   ? 'cursor-grab active:cursor-grabbing pointer-events-auto'
                   : 'pointer-events-none'
               } ${
@@ -225,15 +245,23 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
               } ${isDragging ? 'scale-105 opacity-95' : ''}`}
             >
               <LooseleafStickerSvg stickerId={stk.stickerId} size={58} />
-              {stickerEditMode && onRemoveSticker && (
+              {canInteract && onRemoveSticker && (
                 <button
                   type="button"
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                  }}
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
+                    e.preventDefault();
                     onRemoveSticker(item.id, stk.uid);
                   }}
                   aria-label="移除贴纸"
-                  className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center shadow-sm hover:bg-red-700"
+                  title="移除此贴纸"
+                  className="absolute -top-2 -right-2 z-20 w-5 h-5 rounded-full bg-red-600 text-white flex items-center justify-center shadow-sm hover:bg-red-700 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -495,6 +523,7 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
       >
         {/* 3D Flip Container */}
         <div
+          ref={flipContainerRef}
           role={stickerEditMode ? undefined : 'button'}
           tabIndex={stickerEditMode ? -1 : 0}
           onClick={() => {
@@ -514,7 +543,13 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
           } ${isFlipped ? 'rotate-y-180' : ''}`}
         >
           {/* FRONT FACE */}
-          <div className={`absolute inset-0 backface-hidden ${shapeClasses}`}>
+          <div
+            aria-hidden={isFlipped}
+            style={{ zIndex: isFlipped ? 0 : 2 }}
+            className={`absolute inset-0 backface-hidden ${shapeClasses} ${
+              isFlipped ? 'pointer-events-none' : 'pointer-events-auto'
+            }`}
+          >
             {/* Looseleaf Washi Tape */}
             {showTape && (
               <LooseleafTape
@@ -527,16 +562,38 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
             <div
               className={`relative w-full h-full flex flex-col overflow-hidden ${
                 isCustomClipShape ? '' : 'border'
-              } ${shapeClasses} ${materialExtraClass} ${facePadding}`}
+              } ${shapeClasses} ${materialExtraClass} ${facePadding} ${
+                isPastCountdown ? 'saturate-[0.76]' : ''
+              }`}
               style={{
                 backgroundColor: cardBackground,
                 color: palette.text,
-                borderColor: isCustomClipShape ? 'transparent' : palette.border,
+                borderColor: metrics.isToday
+                  ? '#10b981'
+                  : isCustomClipShape
+                  ? 'transparent'
+                  : palette.border,
                 clipPath: isCustomClipShape ? `url(#${clipId})` : undefined,
+                boxShadow: metrics.isToday
+                  ? '0 0 0 2px rgba(16, 185, 129, 0.45), 0 12px 26px rgba(16, 185, 129, 0.16)'
+                  : undefined,
               }}
             >
               {renderShapeOutline()}
               {renderMaterialDecorations('front')}
+
+              {/* Subtle archival patina stripes on passed countdown cards for instant visual separation */}
+              {isPastCountdown && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-0 opacity-65"
+                  style={{
+                    backgroundImage: palette.isLightBg
+                      ? 'repeating-linear-gradient(-45deg, rgba(15,23,42,0.035), rgba(15,23,42,0.035) 6px, transparent 6px, transparent 14px)'
+                      : 'repeating-linear-gradient(-45deg, rgba(255,255,255,0.04), rgba(255,255,255,0.04) 6px, transparent 6px, transparent 14px)',
+                  }}
+                />
+              )}
 
               {tilt.active && (
                 <div
@@ -554,12 +611,26 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
                 }`}
                 style={{ color: palette.muted }}
               >
-                <span className="truncate max-w-[180px]">
-                  {item.type === 'countdown' ? '倒数日' : '纪念日'}
-                  {item.repeatYearly ? ' · 每年' : ''}
-                  {!isCompactCentered && item.tags && item.tags.length > 0
-                    ? ` · #${item.tags[0]}`
-                    : ''}
+                <span className="inline-flex items-center gap-1.5 truncate max-w-[195px]">
+                  <span
+                    aria-hidden="true"
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      metrics.isToday
+                        ? 'bg-emerald-400'
+                        : isUpcoming
+                        ? 'bg-amber-400'
+                        : isPastCountdown
+                        ? 'bg-slate-400/70'
+                        : 'bg-sky-400/80'
+                    }`}
+                  />
+                  <span className="truncate">
+                    {item.type === 'countdown' ? '倒数日' : '纪念日'}
+                    {item.repeatYearly ? ' · 每年' : ''}
+                    {!isCompactCentered && item.tags && item.tags.length > 0
+                      ? ` · #${item.tags[0]}`
+                      : ''}
+                  </span>
                 </span>
                 {!isCompactCentered && (
                   <span className="font-mono-tabular shrink-0">{metrics.effectiveDateStr}</span>
@@ -576,27 +647,75 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
                     isTriangle || isHeart ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
                   } font-semibold leading-snug line-clamp-2 ${
                     uiTheme === 'looseleaf' ? 'font-looseleaf' : ''
-                  }`}
+                  } ${isPastCountdown ? 'opacity-85' : ''}`}
                 >
                   {item.title || '未命名纪念日'}
                 </h3>
 
                 <div
-                  className={`mt-1.5 flex items-baseline gap-1.5 ${
+                  className={`mt-2 flex items-center flex-wrap gap-2 ${
                     isCompactCentered ? 'justify-center' : ''
                   }`}
                 >
-                  <span className="text-xs font-medium" style={{ color: palette.muted }}>
-                    {metrics.prefixLabel}
-                  </span>
+                  {/* Distinct Temporal Status Badge: Upcoming vs Passed vs Elapsed vs Today */}
+                  {metrics.isToday ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold tracking-wide shadow-xs"
+                      style={{
+                        backgroundColor: '#10b981',
+                        color: '#ffffff',
+                      }}
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>就是今天</span>
+                    </span>
+                  ) : isUpcoming ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold tracking-wide shadow-xs"
+                      style={{
+                        backgroundColor: palette.isLightBg ? '#d97706' : '#fbbf24',
+                        color: palette.isLightBg ? '#ffffff' : '#0f172a',
+                      }}
+                    >
+                      <Hourglass className="w-3 h-3" />
+                      <span>{metrics.prefixLabel}</span>
+                    </span>
+                  ) : isPastCountdown ? (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border border-dashed"
+                      style={{
+                        borderColor: palette.border,
+                        backgroundColor: palette.subtleBg,
+                        color: palette.muted,
+                      }}
+                    >
+                      <History className="w-3 h-3" />
+                      <span>{metrics.prefixLabel}</span>
+                    </span>
+                  ) : (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border"
+                      style={{
+                        borderColor: palette.border,
+                        backgroundColor: palette.subtleBg,
+                        color: palette.text,
+                      }}
+                    >
+                      <CalendarCheck2 className="w-3 h-3" />
+                      <span>{metrics.prefixLabel}</span>
+                    </span>
+                  )}
+
                   {!metrics.isToday && (
-                    <>
+                    <div className="flex items-baseline gap-1">
                       <span
                         className={`${
                           isTriangle || isHeart || isSun
                             ? 'text-4xl sm:text-5xl'
                             : 'text-5xl sm:text-6xl'
-                        } font-bold leading-none tabular-nums tracking-tight`}
+                        } font-bold leading-none tabular-nums tracking-tight ${
+                          isPastCountdown ? 'opacity-75' : ''
+                        }`}
                         style={{ fontFamily: numberFontFamily }}
                       >
                         {metrics.daysValue}
@@ -604,9 +723,50 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
                       <span className="text-sm font-medium" style={{ color: palette.muted }}>
                         天
                       </span>
-                    </>
+                    </div>
                   )}
                 </div>
+
+                {/* Directional Timeline Cue Bar on wide/square/arch cards */}
+                {!isTriangle && !isHeart && !isSun && !metrics.isToday && (
+                  <div
+                    className={`mt-1.5 flex items-center gap-1.5 text-[10px] font-mono-tabular ${
+                      isCompactCentered ? 'justify-center' : ''
+                    }`}
+                    style={{ color: palette.muted }}
+                  >
+                    {isUpcoming ? (
+                      <>
+                        <span>今日</span>
+                        <span
+                          className="h-[2px] w-8 rounded-full"
+                          style={{
+                            backgroundColor: palette.isLightBg ? '#d97706' : '#fbbf24',
+                          }}
+                        />
+                        <span>▸ 未到节点</span>
+                      </>
+                    ) : isPastCountdown ? (
+                      <>
+                        <span>✓ 已过节点</span>
+                        <span
+                          className="h-[1px] w-7 border-t border-dashed"
+                          style={{ borderColor: palette.border }}
+                        />
+                        <span>归档</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>起始日</span>
+                        <span
+                          className="h-[2px] w-8 rounded-full opacity-75"
+                          style={{ backgroundColor: palette.text }}
+                        />
+                        <span>累计至今</span>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div
@@ -627,11 +787,17 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
             </div>
 
             {/* Unclipped Looseleaf Die-Cut Stickers & Badges Layer */}
-            {renderStickerLayer(frontStickers)}
+            {renderStickerLayer(frontStickers, 'front')}
           </div>
 
           {/* BACK FACE */}
-          <div className={`absolute inset-0 backface-hidden rotate-y-180 ${shapeClasses}`}>
+          <div
+            aria-hidden={!isFlipped}
+            style={{ zIndex: isFlipped ? 2 : 0 }}
+            className={`absolute inset-0 backface-hidden rotate-y-180 ${shapeClasses} ${
+              isFlipped ? 'pointer-events-auto' : 'pointer-events-none'
+            }`}
+          >
             <div
               className={`relative w-full h-full flex flex-col overflow-hidden ${
                 isCustomClipShape ? '' : 'border'
@@ -783,7 +949,7 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
             </div>
 
             {/* Unclipped Back Stickers Layer */}
-            {renderStickerLayer(backStickers)}
+            {renderStickerLayer(backStickers, 'back')}
           </div>
         </div>
       </div>
