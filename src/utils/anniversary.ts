@@ -1,10 +1,23 @@
 import {
+  AnniversaryGroupBy,
   AnniversaryItem,
+  AnniversarySortBy,
   CardMaterialStyle,
   CardShapeType,
+  FestivalItem,
   NumberFontType,
 } from '../types/chronos';
 import { getZonedDateParts } from './chronos';
+
+export const SUGGESTED_TAGS: string[] = [
+  '传统节日',
+  '家人团聚',
+  '旅行纪行',
+  '工作成长',
+  '生日庆祝',
+  '学习目标',
+  '生活仪式',
+];
 
 export const PRESET_CARD_COLORS: { hex: string; name: string }[] = [
   { hex: '#F8FAFC', name: '云白素笺' },
@@ -117,6 +130,7 @@ export function getContrastPalette(hexColor: string): {
 
 export interface AnniversaryComputed {
   daysValue: number;
+  signedDiffDays: number; // targetUtc - todayUtc in days (positive = future, 0 = today, negative = past)
   prefixLabel: string; // "还有" | "已经" | "已过" | "就是今天"
   isToday: boolean;
   effectiveDateStr: string;
@@ -208,11 +222,215 @@ export function computeAnniversaryMetrics(
 
   return {
     daysValue: absDays,
+    signedDiffDays: diffDays,
     prefixLabel,
     isToday,
     effectiveDateStr,
     weekdayZh,
     breakdownText,
+  };
+}
+
+export function sortAnniversaries(
+  list: AnniversaryItem[],
+  sortBy: AnniversarySortBy,
+  now: Date,
+  timeZone: string,
+  prioritizeId?: string | null
+): AnniversaryItem[] {
+  return [...list].sort((a, b) => {
+    if (prioritizeId) {
+      if (a.id === prioritizeId) return -1;
+      if (b.id === prioritizeId) return 1;
+    }
+
+    if (sortBy === 'newest') {
+      return b.createdAt.localeCompare(a.createdAt);
+    }
+
+    const ma = computeAnniversaryMetrics(a, now, timeZone);
+    const mb = computeAnniversaryMetrics(b, now, timeZone);
+
+    if (sortBy === 'date-asc') {
+      const cmp = ma.effectiveDateStr.localeCompare(mb.effectiveDateStr);
+      return cmp !== 0 ? cmp : a.title.localeCompare(b.title);
+    }
+
+    if (sortBy === 'date-desc') {
+      const cmp = mb.effectiveDateStr.localeCompare(ma.effectiveDateStr);
+      return cmp !== 0 ? cmp : a.title.localeCompare(b.title);
+    }
+
+    // 'nearest': prioritize today / upcoming nearest first, or closest absolute day distance
+    const aUpcoming = ma.signedDiffDays >= 0;
+    const bUpcoming = mb.signedDiffDays >= 0;
+    if (aUpcoming !== bUpcoming) {
+      return aUpcoming ? -1 : 1;
+    }
+    return ma.daysValue - mb.daysValue;
+  });
+}
+
+export interface AnniversaryGroupSection {
+  key: string;
+  title: string;
+  subtitle: string;
+  items: AnniversaryItem[];
+}
+
+export function groupAnniversaries(
+  list: AnniversaryItem[],
+  groupBy: AnniversaryGroupBy,
+  now: Date,
+  timeZone: string
+): AnniversaryGroupSection[] {
+  if (groupBy === 'none') {
+    return [
+      {
+        key: 'all',
+        title: '全部卡片',
+        subtitle: `共 ${list.length} 张`,
+        items: list,
+      },
+    ];
+  }
+
+  if (groupBy === 'time') {
+    const buckets: Record<
+      'today' | 'week' | 'month' | 'future' | 'past',
+      AnniversaryItem[]
+    > = {
+      today: [],
+      week: [],
+      month: [],
+      future: [],
+      past: [],
+    };
+
+    for (const item of list) {
+      const m = computeAnniversaryMetrics(item, now, timeZone);
+      if (m.signedDiffDays === 0) {
+        buckets.today.push(item);
+      } else if (m.signedDiffDays > 0 && m.signedDiffDays <= 7) {
+        buckets.week.push(item);
+      } else if (m.signedDiffDays > 7 && m.signedDiffDays <= 30) {
+        buckets.month.push(item);
+      } else if (m.signedDiffDays > 30) {
+        buckets.future.push(item);
+      } else {
+        buckets.past.push(item);
+      }
+    }
+
+    const defs: Array<{
+      key: keyof typeof buckets;
+      title: string;
+      subtitle: string;
+    }> = [
+      { key: 'today', title: '今日此刻', subtitle: '就在今天发生的节点' },
+      { key: 'week', title: '7 天内即将到来', subtitle: '未来一周重点日程' },
+      { key: 'month', title: '30 天内近期倒数', subtitle: '本月内即将抵达' },
+      { key: 'future', title: '后续远期规划', subtitle: '30 天以后的目标与节庆' },
+      { key: 'past', title: '历史纪念与已度过节点', subtitle: '累计天数记录与往期日程' },
+    ];
+
+    return defs
+      .filter((d) => buckets[d.key].length > 0)
+      .map((d) => ({
+        key: `time-${d.key}`,
+        title: d.title,
+        subtitle: `${d.subtitle} · ${buckets[d.key].length} 张`,
+        items: buckets[d.key],
+      }));
+  }
+
+  // groupBy === 'tag'
+  const tagMap = new Map<string, AnniversaryItem[]>();
+  const untagged: AnniversaryItem[] = [];
+
+  for (const item of list) {
+    const cleanTags = (item.tags || []).map((t) => t.trim()).filter(Boolean);
+    if (cleanTags.length === 0) {
+      untagged.push(item);
+      continue;
+    }
+    const seen = new Set<string>();
+    for (const tag of cleanTags) {
+      if (seen.has(tag)) continue;
+      seen.add(tag);
+      const arr = tagMap.get(tag) || [];
+      arr.push(item);
+      tagMap.set(tag, arr);
+    }
+  }
+
+  const orderedTags = Array.from(tagMap.keys()).sort((a, b) => {
+    const countDiff = (tagMap.get(b)?.length || 0) - (tagMap.get(a)?.length || 0);
+    return countDiff !== 0 ? countDiff : a.localeCompare(b, 'zh-CN');
+  });
+
+  const sections: AnniversaryGroupSection[] = orderedTags.map((tag) => {
+    const groupItems = tagMap.get(tag) || [];
+    return {
+      key: `tag-${tag}`,
+      title: `#${tag}`,
+      subtitle: `自定义标签分组 · ${groupItems.length} 张`,
+      items: groupItems,
+    };
+  });
+
+  if (untagged.length > 0) {
+    sections.push({
+      key: 'tag-untagged',
+      title: '未分类标签',
+      subtitle: `尚未设置标签 · ${untagged.length} 张`,
+      items: untagged,
+    });
+  }
+
+  return sections;
+}
+
+export function createAnniversaryFromFestival(
+  festival: FestivalItem
+): Omit<AnniversaryItem, 'id' | 'createdAt'> {
+  const subtitle = festival.holidaySpanText
+    ? `${festival.lunarLabel} · ${festival.holidaySpanText}`
+    : `${festival.lunarLabel} · ${festival.englishName}`;
+
+  const details = [
+    `${festival.year}年${festival.name}（${festival.date}）`,
+    festival.holidaySpanText ? `假期安排：${festival.holidaySpanText}` : null,
+    `节日习俗：${festival.customsSummary}`,
+    `数据来源：${festival.sourceLabel}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    title: `${festival.year} · ${festival.name}`,
+    date: festival.date,
+    type: 'countdown',
+    repeatYearly: false,
+    subtitle,
+    details,
+    tags: festival.isTraditional ? ['传统节日'] : ['法定假日'],
+    festivalKey: festival.key,
+    bgColor: festival.presetColor,
+    cardStyle: festival.presetStyle,
+    cardShape: festival.presetShape,
+    numberFont: festival.presetFont,
+    stickers: [
+      {
+        uid: `stk-fest-${festival.key}`,
+        stickerId: festival.presetStickerId,
+        x: 84,
+        y: 22,
+        scale: 0.95,
+        rotation: 8,
+        side: 'front',
+      },
+    ],
   };
 }
 
@@ -225,6 +443,8 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     repeatYearly: false,
     subtitle: '岁末归途 · 家人团圆',
     details: '提前两周预订返程车票，整理年度照片集锦，给父母准备实用保暖礼物，把工作收尾在节前三天完成。',
+    tags: ['家人团聚', '传统节日'],
+    festivalKey: 'cn-festival-2027-spring-festival',
     bgColor: '#881337',
     cardStyle: 'ticket',
     cardShape: 'rounded',
@@ -243,6 +463,7 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     repeatYearly: false,
     subtitle: '清水寺 · 岚山秋色纪行',
     details: '清晨六点穿过三年坂石阶，阳光刚好落在木格窗上。那天拍下了最喜欢的一卷胶片，也决定每年留一段慢下来的旅途。',
+    tags: ['旅行纪行', '生活仪式'],
     bgColor: '#F8FAFC',
     cardStyle: 'stamp',
     cardShape: 'square',
@@ -261,6 +482,7 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     repeatYearly: false,
     subtitle: '从零出发 · 持续创造',
     details: '从第一行代码与第一张草图开始，坚持做自己真正热爱且能长期打磨的作品。保持好奇，保持专注与克制。',
+    tags: ['工作成长'],
     bgColor: '#1E3A8A',
     cardStyle: 'metal',
     cardShape: 'circle',
@@ -279,6 +501,7 @@ export const DEFAULT_ANNIVERSARIES: AnniversaryItem[] = [
     repeatYearly: true,
     subtitle: '每年循环 · 烛光晚餐',
     details: '提前一周预订临窗座位，手写一张纪念明信片。无论多忙，这一晚留给最亲近的人与安静的仪式感。',
+    tags: ['生日庆祝', '家人团聚'],
     bgColor: '#0F766E',
     cardStyle: 'paper',
     cardShape: 'arch',

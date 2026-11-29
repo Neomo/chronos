@@ -1,10 +1,44 @@
 import {
+  AirQualityData,
+  CompareCityTarget,
+  CompareCityWeather,
+  DailyWeatherPoint,
+  HourlyWeatherPoint,
   SkyAtmosphereInfo,
   SolarDaylightInfo,
+  TemperatureUnit,
   ThemeMode,
   WeatherConditionType,
   WeatherData,
 } from '../types/chronos';
+
+export function formatTempValue(celsius: number, unit: TemperatureUnit, decimals = 1): number {
+  const val = unit === 'F' ? celsius * (9 / 5) + 32 : celsius;
+  const factor = Math.pow(10, decimals);
+  return Math.round(val * factor) / factor;
+}
+
+export function formatTempDiff(deltaCelsius: number, unit: TemperatureUnit): string {
+  const val = unit === 'F' ? deltaCelsius * (9 / 5) : deltaCelsius;
+  const rounded = Math.round(val * 10) / 10;
+  const sign = rounded > 0 ? '+' : '';
+  return `${sign}${rounded.toFixed(1)}°${unit}`;
+}
+
+export function formatWindDirection(deg: number): string {
+  const dirs = ['北风', '东北风', '东风', '东南风', '南风', '西南风', '西风', '西北风'];
+  const idx = Math.round((((deg % 360) + 360) % 360) / 45) % 8;
+  return dirs[idx];
+}
+
+export function mapUsAqiLabel(aqi: number): string {
+  if (aqi <= 50) return '优';
+  if (aqi <= 100) return '良';
+  if (aqi <= 150) return '轻度敏感';
+  if (aqi <= 200) return '中度污染';
+  if (aqi <= 300) return '重度污染';
+  return '严重污染';
+}
 
 export function mapWmoCodeToWeather(code: number): {
   condition: WeatherConditionType;
@@ -81,6 +115,250 @@ export async function fetchRealtimeWeather(
     lat,
     lng,
   };
+}
+
+const WEEKDAY_SHORT_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+function getDayTagAndRelative(dateIso: string, index: number): { dayTag: string; relativeLabel: string } {
+  if (index === 0) return { dayTag: '昨天', relativeLabel: '昨天' };
+  if (index === 1) return { dayTag: '今天', relativeLabel: '今天' };
+  if (index === 2) return { dayTag: '明天', relativeLabel: '明天' };
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return { dayTag: WEEKDAY_SHORT_ZH[wd], relativeLabel: `${m}/${d}` };
+}
+
+export async function fetchDetailedWeatherForecast(
+  lat: number,
+  lng: number,
+  timeZone: string,
+  signal?: AbortSignal
+) {
+  const forecastParams = new URLSearchParams({
+    latitude: lat.toFixed(4),
+    longitude: lng.toFixed(4),
+    current:
+      'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,surface_pressure',
+    hourly: 'temperature_2m,weather_code,precipitation_probability,uv_index',
+    daily:
+      'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max,wind_speed_10m_max,sunrise,sunset',
+    past_days: '1',
+    forecast_days: '6',
+    timezone: timeZone,
+  });
+
+  const aqiParams = new URLSearchParams({
+    latitude: lat.toFixed(4),
+    longitude: lng.toFixed(4),
+    current: 'us_aqi,pm2_5,pm10',
+  });
+
+  const [forecastRes, aqiRes] = await Promise.allSettled([
+    fetch(`https://api.open-meteo.com/v1/forecast?${forecastParams.toString()}`, { signal }),
+    fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${aqiParams.toString()}`, { signal }),
+  ]);
+
+  if (forecastRes.status !== 'fulfilled') {
+    throw forecastRes.reason;
+  }
+  if (!forecastRes.value.ok) {
+    throw new Error(`天气预报服务异常 (${forecastRes.value.status})`);
+  }
+
+  const json = await forecastRes.value.json();
+  const cur = json.current;
+  const daily = json.daily;
+  const hourly = json.hourly;
+
+  if (!cur || !daily?.time) {
+    throw new Error('未获取到完整的七日气象观测数据');
+  }
+
+  let airQuality: AirQualityData | null = null;
+  if (aqiRes.status === 'fulfilled' && aqiRes.value.ok) {
+    try {
+      const aqiJson = await aqiRes.value.json();
+      if (aqiJson?.current) {
+        const usAqi = Math.round(aqiJson.current.us_aqi ?? 0);
+        airQuality = {
+          usAqi,
+          pm25: Number((aqiJson.current.pm2_5 ?? 0).toFixed(1)),
+          pm10: Number((aqiJson.current.pm10 ?? 0).toFixed(1)),
+          levelLabel: mapUsAqiLabel(usAqi),
+        };
+      }
+    } catch {
+      // Ignore optional AQI parse errors
+    }
+  }
+
+  // Group hourly points by date YYYY-MM-DD
+  const hourlyByDate = new Map<string, HourlyWeatherPoint[]>();
+  const hTimes: string[] = hourly?.time || [];
+  for (let i = 0; i < hTimes.length; i++) {
+    const tStr = hTimes[i];
+    const [datePart, timePart] = tStr.split('T');
+    if (!datePart || !timePart) continue;
+    const hCode = Number(hourly.weather_code?.[i] ?? 0);
+    const mapped = mapWmoCodeToWeather(hCode);
+    const list = hourlyByDate.get(datePart) || [];
+    list.push({
+      time: tStr,
+      hourLabel: timePart.slice(0, 5),
+      temperature: Number((hourly.temperature_2m?.[i] ?? 0).toFixed(1)),
+      weatherCode: hCode,
+      condition: mapped.condition,
+      conditionLabel: mapped.label,
+      precipitationProbability: Math.round(hourly.precipitation_probability?.[i] ?? 0),
+      uvIndex: Number((hourly.uv_index?.[i] ?? 0).toFixed(1)),
+    });
+    hourlyByDate.set(datePart, list);
+  }
+
+  const days: DailyWeatherPoint[] = (daily.time as string[]).map((dateIso, idx) => {
+    const code = Number(daily.weather_code?.[idx] ?? 0);
+    const mapped = mapWmoCodeToWeather(code);
+    const tMax = Number((daily.temperature_2m_max?.[idx] ?? 0).toFixed(1));
+    const tMin = Number((daily.temperature_2m_min?.[idx] ?? 0).toFixed(1));
+    const { dayTag, relativeLabel } = getDayTagAndRelative(dateIso, idx);
+    const sunriseRaw = String(daily.sunrise?.[idx] || '');
+    const sunsetRaw = String(daily.sunset?.[idx] || '');
+
+    return {
+      date: dateIso,
+      dayTag,
+      relativeLabel,
+      weatherCode: code,
+      condition: mapped.condition,
+      conditionLabel: mapped.label,
+      tempMax: tMax,
+      tempMin: tMin,
+      tempMean: Number(((tMax + tMin) / 2).toFixed(1)),
+      precipitationSum: Number((daily.precipitation_sum?.[idx] ?? 0).toFixed(1)),
+      precipitationProbability: Math.round(daily.precipitation_probability_max?.[idx] ?? 0),
+      uvIndexMax: Number((daily.uv_index_max?.[idx] ?? 0).toFixed(1)),
+      windSpeedMax: Math.round(daily.wind_speed_10m_max?.[idx] ?? 0),
+      sunrise: sunriseRaw.includes('T') ? sunriseRaw.split('T')[1].slice(0, 5) : '--:--',
+      sunset: sunsetRaw.includes('T') ? sunsetRaw.split('T')[1].slice(0, 5) : '--:--',
+      hourly: hourlyByDate.get(dateIso) || [],
+    };
+  });
+
+  const curCode = Number(cur.weather_code ?? 0);
+  const curMapped = mapWmoCodeToWeather(curCode);
+  const todayIndex = days.length > 1 ? 1 : 0;
+  const todayPoint = days[todayIndex];
+
+  return {
+    current: {
+      temperature: Number((cur.temperature_2m ?? 0).toFixed(1)),
+      apparentTemperature: Number((cur.apparent_temperature ?? cur.temperature_2m ?? 0).toFixed(1)),
+      humidity: Math.round(cur.relative_humidity_2m ?? 0),
+      windSpeed: Math.round(cur.wind_speed_10m ?? 0),
+      windDirection: Math.round(cur.wind_direction_10m ?? 0),
+      surfacePressure: Math.round(cur.surface_pressure ?? 1013),
+      cloudCover: Math.round(cur.cloud_cover ?? 0),
+      precipitation: Number((cur.precipitation ?? 0).toFixed(1)),
+      precipitationProbability: todayPoint?.precipitationProbability ?? 0,
+      tempMax: todayPoint?.tempMax ?? Number((cur.temperature_2m ?? 0).toFixed(1)),
+      tempMin: todayPoint?.tempMin ?? Number((cur.temperature_2m ?? 0).toFixed(1)),
+      uvIndexMax: todayPoint?.uvIndexMax ?? 0,
+      weatherCode: curCode,
+      condition: curMapped.condition,
+      conditionLabel: curMapped.label,
+      isDay: Boolean(cur.is_day),
+      fetchedAt: new Date().toISOString(),
+      lat,
+      lng,
+    },
+    airQuality,
+    days,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+export async function fetchCompareCityWeather(
+  target: CompareCityTarget,
+  signal?: AbortSignal
+): Promise<CompareCityWeather> {
+  const params = new URLSearchParams({
+    latitude: target.lat.toFixed(4),
+    longitude: target.lng.toFixed(4),
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+    past_days: '1',
+    forecast_days: '6',
+    timezone: target.timeZone || 'auto',
+  });
+
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, { signal });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const json = await res.json();
+  const cur = json.current;
+  const daily = json.daily;
+  const curCode = Number(cur?.weather_code ?? 0);
+  const mapped = mapWmoCodeToWeather(curCode);
+
+  const days = ((daily?.time as string[]) || []).map((date, i) => {
+    const tMax = Number((daily.temperature_2m_max?.[i] ?? 0).toFixed(1));
+    const tMin = Number((daily.temperature_2m_min?.[i] ?? 0).toFixed(1));
+    const dCode = Number(daily.weather_code?.[i] ?? 0);
+    return {
+      date,
+      tempMax: tMax,
+      tempMin: tMin,
+      tempMean: Number(((tMax + tMin) / 2).toFixed(1)),
+      condition: mapWmoCodeToWeather(dCode).condition,
+    };
+  });
+
+  return {
+    target,
+    currentTemp: Number((cur?.temperature_2m ?? 0).toFixed(1)),
+    apparentTemp: Number((cur?.apparent_temperature ?? cur?.temperature_2m ?? 0).toFixed(1)),
+    humidity: Math.round(cur?.relative_humidity_2m ?? 0),
+    windSpeed: Math.round(cur?.wind_speed_10m ?? 0),
+    weatherCode: curCode,
+    condition: mapped.condition,
+    conditionLabel: mapped.label,
+    days,
+  };
+}
+
+export async function searchCitiesByName(
+  query: string,
+  signal?: AbortSignal
+): Promise<CompareCityTarget[]> {
+  const trimmed = query.trim();
+  if (!trimmed) return [];
+  const params = new URLSearchParams({
+    name: trimmed,
+    count: '6',
+    language: 'zh',
+  });
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`, {
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(`城市搜索请求失败 (${res.status})`);
+  }
+  const json = await res.json();
+  const results = Array.isArray(json.results) ? json.results : [];
+  return results
+    .filter(
+      (r: Record<string, unknown>) =>
+        typeof r.latitude === 'number' && typeof r.longitude === 'number' && typeof r.name === 'string'
+    )
+    .map((r: Record<string, unknown>) => ({
+      id: `geo-${r.id}`,
+      nameZh: r.admin1 && r.admin1 !== r.name ? `${r.name} (${r.admin1})` : String(r.name),
+      countryZh: String(r.country || r.country_code || ''),
+      timeZone: String(r.timezone || 'auto'),
+      lat: Number((r.latitude as number).toFixed(4)),
+      lng: Number((r.longitude as number).toFixed(4)),
+    }));
 }
 
 function lerp(a: number, b: number, t: number): number {

@@ -1,19 +1,11 @@
 import React from 'react';
-import {
-  Cloud,
-  CloudFog,
-  CloudLightning,
-  CloudRain,
-  CloudSun,
-  RefreshCw,
-  Snowflake,
-  Sun,
-} from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import {
   SkyAtmosphereInfo,
   WeatherConditionType,
   WeatherData,
 } from '../types/chronos';
+import { AnimatedWeatherIcon } from './AnimatedWeatherIcon';
 
 interface WeatherCardProps {
   weather: WeatherData | null;
@@ -25,6 +17,7 @@ interface WeatherCardProps {
   skyAtmosphere: SkyAtmosphereInfo;
   onRefresh: () => void;
   onSelectPreviewCondition: (condition: WeatherConditionType | null) => void;
+  onOpenWeatherPage?: () => void;
 }
 
 const PREVIEW_OPTIONS: { id: WeatherConditionType | null; label: string }[] = [
@@ -34,27 +27,6 @@ const PREVIEW_OPTIONS: { id: WeatherConditionType | null; label: string }[] = [
   { id: 'rain', label: '雨落' },
   { id: 'thunder', label: '雷电' },
 ];
-
-function renderWeatherIcon(condition: WeatherConditionType) {
-  const cls = 'w-8 h-8 shrink-0';
-  switch (condition) {
-    case 'clear':
-      return <Sun className={`${cls} text-amber-500`} />;
-    case 'partly-cloudy':
-      return <CloudSun className={`${cls} text-amber-500 dark:text-amber-400`} />;
-    case 'cloudy':
-      return <Cloud className={`${cls} text-slate-500 dark:text-slate-400`} />;
-    case 'fog':
-      return <CloudFog className={`${cls} text-slate-400`} />;
-    case 'rain':
-    case 'heavy-rain':
-      return <CloudRain className={`${cls} text-blue-600 dark:text-sky-400`} />;
-    case 'snow':
-      return <Snowflake className={`${cls} text-sky-500 dark:text-sky-300`} />;
-    case 'thunder':
-      return <CloudLightning className={`${cls} text-indigo-600 dark:text-sky-400`} />;
-  }
-}
 
 export const WeatherCard: React.FC<WeatherCardProps> = ({
   weather,
@@ -66,6 +38,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
   skyAtmosphere,
   onRefresh,
   onSelectPreviewCondition,
+  onOpenWeatherPage,
 }) => {
   const activeCondition: WeatherConditionType =
     previewCondition ?? weather?.condition ?? 'clear';
@@ -130,6 +103,17 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>{loading ? '同步中' : '刷新天气'}</span>
           </button>
+
+          {onOpenWeatherPage && (
+            <button
+              type="button"
+              onClick={onOpenWeatherPage}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 text-xs font-medium transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>天气详情与对比</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -159,7 +143,7 @@ export const WeatherCard: React.FC<WeatherCardProps> = ({
         ) : weather ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 items-center">
             <div className="col-span-2 flex items-center gap-4">
-              {renderWeatherIcon(activeCondition)}
+              <AnimatedWeatherIcon condition={activeCondition} isDay={weather.isDay} size="lg" />
               <div>
                 <div className="flex items-baseline gap-2.5">
                   <span className="text-3xl font-mono-tabular font-bold text-slate-900 dark:text-white">

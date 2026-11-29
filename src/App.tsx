@@ -25,6 +25,7 @@ import { TaskTracker } from './components/TaskTracker';
 import { TimezoneMatrix } from './components/TimezoneMatrix';
 import { WeatherAmbientBackground } from './components/WeatherAmbientBackground';
 import { WeatherCard } from './components/WeatherCard';
+import { WeatherPage } from './components/WeatherPage';
 import {
   AnniversaryItem,
   ChimeConfig,
@@ -107,15 +108,19 @@ function loadStorage<T>(key: string, fallback: T): T {
 export default function App() {
   const localTimeZone = useMemo(() => getBrowserTimeZone(), []);
 
-  // Page navigation: 'dashboard' | 'anniversaries'
-  const [activePage, setActivePage] = useState<'dashboard' | 'anniversaries'>(() =>
-    window.location.hash === '#anniversaries' ? 'anniversaries' : 'dashboard'
-  );
+  // Page navigation: 'dashboard' | 'weather' | 'anniversaries'
+  const [activePage, setActivePage] = useState<'dashboard' | 'weather' | 'anniversaries'>(() => {
+    if (window.location.hash === '#anniversaries') return 'anniversaries';
+    if (window.location.hash === '#weather') return 'weather';
+    return 'dashboard';
+  });
 
   useEffect(() => {
     const onHashChange = () => {
       if (window.location.hash === '#anniversaries') {
         setActivePage('anniversaries');
+      } else if (window.location.hash === '#weather') {
+        setActivePage('weather');
       } else {
         setActivePage('dashboard');
       }
@@ -135,6 +140,12 @@ export default function App() {
       window.location.hash = 'overview';
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  const navigateToWeather = () => {
+    setActivePage('weather');
+    window.location.hash = 'weather';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToAnniversaries = () => {
@@ -168,6 +179,36 @@ export default function App() {
     };
     setAnniversaries((prev) => [nextItem, ...prev]);
     return id;
+  };
+
+  const handleBatchAddAnniversaries = (
+    batch: Omit<AnniversaryItem, 'id' | 'createdAt'>[]
+  ): string[] => {
+    if (batch.length === 0) return [];
+    const baseMs = Date.now();
+    const createdIds: string[] = [];
+
+    setAnniversaries((prev) => {
+      const existingKeys = new Set(prev.map((a) => a.festivalKey).filter(Boolean));
+      const existingDateTitle = new Set(prev.map((a) => `${a.date}|${a.title}`));
+      const additions: AnniversaryItem[] = [];
+
+      batch.forEach((item, idx) => {
+        if (item.festivalKey && existingKeys.has(item.festivalKey)) return;
+        if (existingDateTitle.has(`${item.date}|${item.title}`)) return;
+        const id = `ann-${baseMs}-${idx}-${Math.random().toString(36).slice(2, 6)}`;
+        createdIds.push(id);
+        additions.push({
+          ...item,
+          id,
+          createdAt: new Date(baseMs + idx).toISOString(),
+        });
+      });
+
+      return additions.length > 0 ? [...additions, ...prev] : prev;
+    });
+
+    return createdIds;
   };
 
   const handleMoveAnniversaryToTrash = (id: string) => {
@@ -712,6 +753,20 @@ export default function App() {
               时空总览
             </a>
             <a
+              href="#weather"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateToWeather();
+              }}
+              className={`transition-colors whitespace-nowrap shrink-0 ${
+                activePage === 'weather'
+                  ? 'text-slate-950 dark:text-white underline underline-offset-8 decoration-blue-600 dark:decoration-sky-400'
+                  : 'hover:text-slate-950 dark:hover:text-white'
+              }`}
+            >
+              天气气象
+            </a>
+            <a
               href="#anniversaries"
               onClick={(e) => {
                 e.preventDefault();
@@ -743,17 +798,7 @@ export default function App() {
               }}
               className="hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
-              任务与番茄钟
-            </a>
-            <a
-              href="#archive"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateToDashboard('archive');
-              }}
-              className="hover:text-slate-950 dark:hover:text-white transition-colors whitespace-nowrap shrink-0"
-            >
-              报时与归档
+              任务与归档
             </a>
           </nav>
 
@@ -787,6 +832,17 @@ export default function App() {
           </button>
           <button
             type="button"
+            onClick={navigateToWeather}
+            className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
+              activePage === 'weather'
+                ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            天气气象
+          </button>
+          <button
+            type="button"
             onClick={navigateToAnniversaries}
             className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
               activePage === 'anniversaries'
@@ -794,11 +850,24 @@ export default function App() {
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
-            纪念日 & 倒数日
+            纪念日
           </button>
         </div>
 
-        {activePage === 'anniversaries' ? (
+        {activePage === 'weather' ? (
+          <WeatherPage
+            cityLabel={activeCityLabel}
+            activeTimeZone={activeTimeZone}
+            solarInfo={solarInfo}
+            geoState={geoState}
+            skyAtmosphere={skyAtmosphere}
+            previewCondition={previewCondition}
+            uiTheme={effectiveUiTheme}
+            onSelectPreviewCondition={setPreviewCondition}
+            onRequestGeolocation={handleRequestGeolocation}
+            onBackToDashboard={() => navigateToDashboard('overview')}
+          />
+        ) : activePage === 'anniversaries' ? (
           <AnniversariesPage
             items={anniversaries}
             trashedItems={trashedAnniversaries}
@@ -807,6 +876,7 @@ export default function App() {
             uiTheme={anniversaryTheme}
             onChangeUiTheme={setAnniversaryTheme}
             onAddItem={handleAddAnniversary}
+            onBatchAddItems={handleBatchAddAnniversaries}
             onUpdateItem={(updated) =>
               setAnniversaries((prev) => prev.map((a) => (a.id === updated.id ? updated : a)))
             }
@@ -1118,6 +1188,7 @@ export default function App() {
           skyAtmosphere={skyAtmosphere}
           onRefresh={() => setWeatherRefreshNonce((n) => n + 1)}
           onSelectPreviewCondition={setPreviewCondition}
+          onOpenWeatherPage={navigateToWeather}
         />
 
         {/* Solar Daylight Duration & Gradient Path Visualization */}

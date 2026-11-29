@@ -554,12 +554,15 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
                 }`}
                 style={{ color: palette.muted }}
               >
-                <span>
+                <span className="truncate max-w-[180px]">
                   {item.type === 'countdown' ? '倒数日' : '纪念日'}
                   {item.repeatYearly ? ' · 每年' : ''}
+                  {!isCompactCentered && item.tags && item.tags.length > 0
+                    ? ` · #${item.tags[0]}`
+                    : ''}
                 </span>
                 {!isCompactCentered && (
-                  <span className="font-mono-tabular">{metrics.effectiveDateStr}</span>
+                  <span className="font-mono-tabular shrink-0">{metrics.effectiveDateStr}</span>
                 )}
               </div>
 
@@ -664,8 +667,11 @@ export const AnniversaryCard: React.FC<AnniversaryCardProps> = ({
                 >
                   {item.title || '未命名'}
                 </h4>
-                <div className="mt-0.5 text-[11px] font-medium" style={{ color: palette.muted }}>
+                <div className="mt-0.5 text-[11px] font-medium truncate" style={{ color: palette.muted }}>
                   {metrics.breakdownText}
+                  {item.tags && item.tags.length > 0
+                    ? ` · ${item.tags.map((t) => `#${t}`).join(' ')}`
+                    : ''}
                 </div>
               </div>
 

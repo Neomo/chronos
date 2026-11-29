@@ -167,6 +167,8 @@ export type WeatherConditionType =
   | 'snow'
   | 'thunder';
 
+export type TemperatureUnit = 'C' | 'F';
+
 export interface WeatherData {
   temperature: number;
   apparentTemperature: number;
@@ -184,6 +186,82 @@ export interface WeatherData {
   fetchedAt: string;
   lat: number;
   lng: number;
+}
+
+export interface HourlyWeatherPoint {
+  time: string; // "2026-11-29T14:00"
+  hourLabel: string; // "14:00"
+  temperature: number;
+  weatherCode: number;
+  condition: WeatherConditionType;
+  conditionLabel: string;
+  precipitationProbability: number;
+  uvIndex: number;
+}
+
+export interface DailyWeatherPoint {
+  date: string; // "2026-11-29"
+  dayTag: string; // "昨天" | "今天" | "明天" | "周二" ...
+  relativeLabel: string; // "昨天" | "今天" | "明天" | "+2天"...
+  weatherCode: number;
+  condition: WeatherConditionType;
+  conditionLabel: string;
+  tempMax: number;
+  tempMin: number;
+  tempMean: number;
+  precipitationSum: number;
+  precipitationProbability: number;
+  uvIndexMax: number;
+  windSpeedMax: number;
+  sunrise: string;
+  sunset: string;
+  hourly: HourlyWeatherPoint[];
+}
+
+export interface AirQualityData {
+  usAqi: number;
+  pm25: number;
+  pm10: number;
+  levelLabel: string;
+}
+
+export interface DetailedWeatherForecast {
+  current: WeatherData & {
+    windDirection: number;
+    surfacePressure: number;
+    uvIndexMax: number;
+  };
+  airQuality: AirQualityData | null;
+  days: DailyWeatherPoint[]; // 7 days starting from yesterday (index 0 = yesterday, 1 = today, 2 = tomorrow)
+  fetchedAt: string;
+}
+
+export interface CompareCityTarget {
+  id: string;
+  nameZh: string;
+  countryZh: string;
+  timeZone: string;
+  lat: number;
+  lng: number;
+}
+
+export interface CompareCityWeather {
+  target: CompareCityTarget;
+  currentTemp: number;
+  apparentTemp: number;
+  humidity: number;
+  windSpeed: number;
+  weatherCode: number;
+  condition: WeatherConditionType;
+  conditionLabel: string;
+  days: Array<{
+    date: string;
+    tempMax: number;
+    tempMin: number;
+    tempMean: number;
+    condition: WeatherConditionType;
+  }>;
+  error?: string;
 }
 
 export interface SkyAtmosphereInfo {
@@ -229,6 +307,30 @@ export interface CardSticker {
   side: 'front' | 'back';
 }
 
+export type AnniversarySortBy = 'nearest' | 'date-asc' | 'date-desc' | 'newest';
+
+export type AnniversaryGroupBy = 'none' | 'time' | 'tag';
+
+export interface FestivalItem {
+  key: string; // e.g. "2026-spring-festival"
+  year: number;
+  name: string; // e.g. "春节"
+  englishName: string;
+  date: string; // YYYY-MM-DD
+  lunarLabel: string; // e.g. "农历正月初一"
+  category: 'traditional' | 'statutory';
+  isTraditional: boolean;
+  holidayDays?: number;
+  holidaySpanText?: string; // e.g. "放假 2月15日-2月23日"
+  customsSummary: string;
+  sourceLabel: string;
+  presetColor: string;
+  presetStyle: CardMaterialStyle;
+  presetShape: CardShapeType;
+  presetFont: NumberFontType;
+  presetStickerId: string;
+}
+
 export interface AnniversaryItem {
   id: string;
   title: string;
@@ -237,6 +339,8 @@ export interface AnniversaryItem {
   repeatYearly: boolean;
   subtitle: string;
   details: string;
+  tags?: string[];
+  festivalKey?: string;
   bgColor: string; // hex
   cardStyle: CardMaterialStyle;
   cardShape: CardShapeType;

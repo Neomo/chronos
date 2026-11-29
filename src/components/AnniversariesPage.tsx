@@ -5,19 +5,27 @@ import {
   ArrowLeft,
   CalendarHeart,
   Check,
+  ChevronDown,
+  ChevronRight,
+  Clock,
   FileCode2,
   Hand,
-  ImageDown,
+  Layers,
   NotebookPen,
   Plus,
+  Search,
   Sparkles,
   Sticker,
+  Tag,
   Trash2,
   Undo2,
   X,
+  ImageDown,
 } from 'lucide-react';
 import {
+  AnniversaryGroupBy,
   AnniversaryItem,
+  AnniversarySortBy,
   AnniversaryType,
   CardMaterialStyle,
   CardShapeType,
@@ -28,10 +36,12 @@ import {
 import {
   CARD_MATERIALS,
   CARD_SHAPES,
-  computeAnniversaryMetrics,
   getNumberFontFamily,
+  groupAnniversaries,
   NUMBER_FONTS,
   PRESET_CARD_COLORS,
+  sortAnniversaries,
+  SUGGESTED_TAGS,
 } from '../utils/anniversary';
 import {
   buildCardExportSvg,
@@ -39,6 +49,7 @@ import {
   exportCardAsSVG,
 } from '../utils/exportAnniversaryCard';
 import { AnniversaryCard } from './AnniversaryCard';
+import { FestivalOverviewPanel } from './FestivalOverviewPanel';
 import { LooseleafHighlighter, LooseleafTape } from './LooseleafDecor';
 import { LooseleafStickerSvg } from './LooseleafStickerSvg';
 import { StickerPickerSection } from './StickerPickerSection';
@@ -51,6 +62,7 @@ interface AnniversariesPageProps {
   uiTheme: UiThemeStyle;
   onChangeUiTheme: (theme: UiThemeStyle) => void;
   onAddItem: (item: Omit<AnniversaryItem, 'id' | 'createdAt'>) => string;
+  onBatchAddItems: (items: Omit<AnniversaryItem, 'id' | 'createdAt'>[]) => string[];
   onUpdateItem: (item: AnniversaryItem) => void;
   onMoveToTrash: (id: string) => void;
   onRestoreFromTrash: (id: string) => void;
@@ -66,6 +78,7 @@ const EMPTY_DRAFT: Omit<AnniversaryItem, 'id' | 'createdAt'> = {
   repeatYearly: false,
   subtitle: '',
   details: '',
+  tags: [],
   bgColor: '#1E3A8A',
   cardStyle: 'ticket',
   cardShape: 'rounded',
@@ -90,6 +103,7 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
   uiTheme,
   onChangeUiTheme,
   onAddItem,
+  onBatchAddItems,
   onUpdateItem,
   onMoveToTrash,
   onRestoreFromTrash,
@@ -98,7 +112,11 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
   onBackToDashboard,
 }) => {
   const [filterTab, setFilterTab] = useState<'all' | AnniversaryType | 'trash'>('all');
-  const [sortBy, setSortBy] = useState<'nearest' | 'newest'>('nearest');
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<AnniversarySortBy>('nearest');
+  const [groupBy, setGroupBy] = useState<AnniversaryGroupBy>('time');
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [wallStickerDragMode, setWallStickerDragMode] = useState(false);
 
   // Designer modal state
@@ -106,6 +124,7 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
   const [editorSectionTab, setEditorSectionTab] = useState<'style' | 'stickers'>('style');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Omit<AnniversaryItem, 'id' | 'createdAt'>>(EMPTY_DRAFT);
+  const [newTagInput, setNewTagInput] = useState('');
   const [editorStickerSide, setEditorStickerSide] = useState<'front' | 'back'>('front');
   const [editorSelectedStickerUid, setEditorSelectedStickerUid] = useState<string | null>(null);
 
@@ -131,6 +150,7 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
   const openCreateModal = () => {
     setEditingId(null);
     setDraft(EMPTY_DRAFT);
+    setNewTagInput('');
     setEditorSectionTab('style');
     setEditorStickerSide('front');
     setEditorSelectedStickerUid(null);
@@ -146,16 +166,46 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
       repeatYearly: item.repeatYearly,
       subtitle: item.subtitle,
       details: item.details,
+      tags: item.tags ? [...item.tags] : [],
+      festivalKey: item.festivalKey,
       bgColor: item.bgColor,
       cardStyle: item.cardStyle,
       cardShape: item.cardShape,
       numberFont: item.numberFont,
       stickers: item.stickers ? [...item.stickers] : [],
     });
+    setNewTagInput('');
     setEditorSectionTab('style');
     setEditorStickerSide('front');
     setEditorSelectedStickerUid(null);
     setEditorOpen(true);
+  };
+
+  const addTagToDraft = (rawTag: string) => {
+    const clean = rawTag.trim().replace(/^#/, '');
+    if (!clean) return;
+    setDraft((d) => {
+      const current = d.tags || [];
+      if (current.includes(clean)) return d;
+      return { ...d, tags: [...current, clean] };
+    });
+  };
+
+  const toggleTagInDraft = (tag: string) => {
+    setDraft((d) => {
+      const current = d.tags || [];
+      if (current.includes(tag)) {
+        return { ...d, tags: current.filter((t) => t !== tag) };
+      }
+      return { ...d, tags: [...current, tag] };
+    });
+  };
+
+  const removeTagFromDraft = (tag: string) => {
+    setDraft((d) => ({
+      ...d,
+      tags: (d.tags || []).filter((t) => t !== tag),
+    }));
   };
 
   const openStickerStudio = (item: AnniversaryItem) => {
@@ -330,26 +380,86 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
     };
   }, [items, trashedItems]);
 
+  const availableTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      for (const t of item.tags || []) {
+        const clean = t.trim();
+        if (!clean) continue;
+        counts.set(clean, (counts.get(clean) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-CN'))
+      .map(([tag, count]) => ({ tag, count }));
+  }, [items]);
+
+  const allTagSuggestions = useMemo(() => {
+    const set = new Set<string>(SUGGESTED_TAGS);
+    for (const { tag } of availableTags) set.add(tag);
+    for (const t of draft.tags || []) set.add(t);
+    return Array.from(set);
+  }, [availableTags, draft.tags]);
+
   const visibleItems = useMemo(() => {
     if (filterTab === 'trash') {
       return [...trashedItems].sort((a, b) =>
         (b.deletedAt || b.createdAt).localeCompare(a.deletedAt || a.createdAt)
       );
     }
-    const filtered =
-      filterTab === 'all' ? items : items.filter((i) => i.type === filterTab);
 
-    return [...filtered].sort((a, b) => {
-      if (a.id === newlyCreatedId) return -1;
-      if (b.id === newlyCreatedId) return 1;
-      if (sortBy === 'newest') {
-        return b.createdAt.localeCompare(a.createdAt);
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = items.filter((item) => {
+      if (filterTab !== 'all' && item.type !== filterTab) return false;
+      if (selectedTagFilter !== 'all') {
+        const hasTag = (item.tags || []).some((t) => t.trim() === selectedTagFilter);
+        if (!hasTag) return false;
       }
-      const ma = computeAnniversaryMetrics(a, now, timeZone);
-      const mb = computeAnniversaryMetrics(b, now, timeZone);
-      return ma.daysValue - mb.daysValue;
+      if (q) {
+        const haystack = [
+          item.title,
+          item.subtitle,
+          item.details,
+          item.date,
+          ...(item.tags || []),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
     });
-  }, [items, trashedItems, filterTab, sortBy, now, timeZone, newlyCreatedId]);
+
+    return sortAnniversaries(filtered, sortBy, now, timeZone, newlyCreatedId);
+  }, [
+    items,
+    trashedItems,
+    filterTab,
+    selectedTagFilter,
+    searchQuery,
+    sortBy,
+    now,
+    timeZone,
+    newlyCreatedId,
+  ]);
+
+  const groupedSections = useMemo(() => {
+    if (filterTab === 'trash') {
+      return [
+        {
+          key: 'trash',
+          title: '垃圾桶',
+          subtitle: `共 ${visibleItems.length} 张`,
+          items: visibleItems,
+        },
+      ];
+    }
+    return groupAnniversaries(visibleItems, groupBy, now, timeZone);
+  }, [filterTab, visibleItems, groupBy, now, timeZone]);
+
+  const toggleGroupCollapse = (key: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const previewItem: AnniversaryItem = {
     ...draft,
@@ -476,79 +586,185 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
           </div>
         </div>
 
-        {/* Filter, Wall Sticker Drag Mode, Trash & Sort Bar */}
-        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100/90 dark:bg-slate-800/80">
-            {(
-              [
-                { id: 'all', label: `全部 (${summary.total})` },
-                { id: 'countdown', label: `倒数日 (${summary.countdownCount})` },
-                { id: 'anniversary', label: `纪念日 (${summary.anniversaryCount})` },
-                { id: 'trash', label: `垃圾桶 (${summary.trashCount})` },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setFilterTab(tab.id);
-                  if (tab.id === 'trash') setWallStickerDragMode(false);
-                }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                  filterTab === tab.id
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {tab.id === 'trash' && <Trash2 className="w-3.5 h-3.5" />}
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {filterTab !== 'trash' && (
-              <button
-                type="button"
-                onClick={() => setWallStickerDragMode((v) => !v)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  wallStickerDragMode
-                    ? 'border-[#2c4f9e] bg-[#bcd8f0]/60 text-[#2a2420] dark:border-sky-400 dark:bg-sky-950/50 dark:text-sky-200'
-                    : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <Hand className="w-3.5 h-3.5" />
-                <span>{wallStickerDragMode ? '贴纸拖拽调整中（点击退出）' : '拖拽贴纸位置'}</span>
-              </button>
-            )}
-
-            {filterTab === 'trash' && trashedItems.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteTarget({ mode: 'empty-all' })}
-                className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors whitespace-nowrap"
-              >
-                清空垃圾桶
-              </button>
-            )}
-
-            {filterTab !== 'trash' && (
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <span>排序：</span>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as 'nearest' | 'newest')}
-                  aria-label="卡片排序方式"
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+        {/* Filter, Search, Grouping, Wall Sticker Drag Mode, Trash & Sort Bar */}
+        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-slate-800/80 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100/90 dark:bg-slate-800/80">
+              {(
+                [
+                  { id: 'all', label: `全部 (${summary.total})` },
+                  { id: 'countdown', label: `倒数日 (${summary.countdownCount})` },
+                  { id: 'anniversary', label: `纪念日 (${summary.anniversaryCount})` },
+                  { id: 'trash', label: `垃圾桶 (${summary.trashCount})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setFilterTab(tab.id);
+                    if (tab.id === 'trash') setWallStickerDragMode(false);
+                  }}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                    filterTab === tab.id
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
                 >
-                  <option value="nearest">按天数邻近</option>
-                  <option value="newest">按创建时间</option>
-                </select>
-              </div>
-            )}
+                  {tab.id === 'trash' && <Trash2 className="w-3.5 h-3.5" />}
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {filterTab !== 'trash' && (
+                <>
+                  {/* Grouping Segmented Control */}
+                  <div
+                    className="flex items-center gap-0.5 p-1 rounded-lg bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70"
+                    role="group"
+                    aria-label="卡片分组方式"
+                  >
+                    {(
+                      [
+                        { id: 'time', label: '时间分组', icon: Clock },
+                        { id: 'tag', label: '标签分组', icon: Tag },
+                        { id: 'none', label: '平铺全部', icon: Layers },
+                      ] as const
+                    ).map((g) => {
+                      const Icon = g.icon;
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setGroupBy(g.id)}
+                          className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                            groupBy === g.id
+                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          <Icon className="w-3 h-3" />
+                          <span>{g.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Sort Select */}
+                  <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as AnniversarySortBy)}
+                      aria-label="卡片排序方式"
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
+                    >
+                      <option value="nearest">排序：距今最近优先</option>
+                      <option value="date-asc">排序：时间从早到晚</option>
+                      <option value="date-desc">排序：时间从晚到早</option>
+                      <option value="newest">排序：最近创建优先</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setWallStickerDragMode((v) => !v)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      wallStickerDragMode
+                        ? 'border-[#2c4f9e] bg-[#bcd8f0]/60 text-[#2a2420] dark:border-sky-400 dark:bg-sky-950/50 dark:text-sky-200'
+                        : 'border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <Hand className="w-3.5 h-3.5" />
+                    <span>{wallStickerDragMode ? '贴纸拖拽调整中（点击退出）' : '拖拽贴纸位置'}</span>
+                  </button>
+                </>
+              )}
+
+              {filterTab === 'trash' && trashedItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteTarget({ mode: 'empty-all' })}
+                  className="px-3 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors whitespace-nowrap"
+                >
+                  清空垃圾桶
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Second Sub-Row: Search Input & Custom Tag Quick Filters */}
+          {filterTab !== 'trash' && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-1">
+                  标签筛选：
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTagFilter('all')}
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    selectedTagFilter === 'all'
+                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                      : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  全部标签
+                </button>
+                {availableTags.map(({ tag, count }) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTagFilter((curr) => (curr === tag ? 'all' : tag))
+                    }
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      selectedTagFilter === tag
+                        ? isLooseleaf
+                          ? 'bg-[#df6b3c] text-white'
+                          : 'bg-blue-600 text-white dark:bg-sky-500 dark:text-slate-950'
+                        : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    #{tag} ({count})
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative sm:w-60 shrink-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜索标题、标签或日期..."
+                  aria-label="搜索纪念日卡片"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/85 dark:bg-slate-900/85 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
+                />
+              </div>
+            </div>
+          )}
         </div>
       </section>
+
+      {/* Traditional Festivals API Overview & Auto-Sync Countdown Module */}
+      {filterTab !== 'trash' && (
+        <FestivalOverviewPanel
+          items={items}
+          trashedItems={trashedItems}
+          now={now}
+          timeZone={timeZone}
+          uiTheme={uiTheme}
+          onBatchAddFestivals={onBatchAddItems}
+          onFilterByTraditionalTag={() => {
+            setFilterTab('all');
+            setSelectedTagFilter('传统节日');
+            setGroupBy('time');
+            setSortBy('nearest');
+          }}
+        />
+      )}
 
       {wallStickerDragMode && filterTab !== 'trash' && (
         <div className="px-4 py-3 rounded-xl bg-[#f7e38a]/85 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800/60 text-xs text-[#2a2420] dark:text-amber-100 flex items-center justify-between gap-3">
@@ -631,33 +847,77 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
         <div
           className={
             isLooseleaf
-              ? 'll-cork-gallery rounded-2xl border border-[#8e887f]/45 dark:border-slate-800 p-5 sm:p-8'
-              : ''
+              ? 'll-cork-gallery rounded-2xl border border-[#8e887f]/45 dark:border-slate-800 p-5 sm:p-8 space-y-8'
+              : 'space-y-8'
           }
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-center">
-            <AnimatePresence mode="popLayout">
-              {visibleItems.map((item) => (
-                <AnniversaryCard
-                  key={item.id}
-                  item={item}
-                  now={now}
-                  timeZone={timeZone}
-                  uiTheme={uiTheme}
-                  isTrashView={filterTab === 'trash'}
-                  isNewlyCreated={item.id === newlyCreatedId}
-                  stickerEditMode={wallStickerDragMode}
-                  onMoveSticker={handleMoveCardSticker}
-                  onRemoveSticker={handleRemoveCardSticker}
-                  onOpenStickerStudio={openStickerStudio}
-                  onEdit={openEditModal}
-                  onDelete={handleRequestDelete}
-                  onRestore={onRestoreFromTrash}
-                  onShare={(card) => setShareItem(card)}
-                />
-              ))}
-            </AnimatePresence>
-          </div>
+          {groupedSections.map((section) => {
+            const isSectionCollapsed = Boolean(collapsedGroups[section.key]);
+            const showGroupHeader =
+              filterTab !== 'trash' && (groupBy !== 'none' || groupedSections.length > 1);
+
+            return (
+              <div key={section.key} className="space-y-4">
+                {showGroupHeader && (
+                  <div
+                    className={`flex items-center justify-between gap-4 pb-2.5 border-b ${
+                      isLooseleaf
+                        ? 'border-[#2a2420]/15 dark:border-slate-700/70'
+                        : 'border-slate-200/80 dark:border-slate-800/80'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleGroupCollapse(section.key)}
+                      className="flex items-center gap-2.5 text-left group"
+                    >
+                      {isSectionCollapsed ? (
+                        <ChevronRight className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                      )}
+                      <span
+                        className={`text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 group-hover:underline ${
+                          isLooseleaf ? 'font-looseleaf' : ''
+                        }`}
+                      >
+                        {section.title}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        · {section.subtitle}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {!isSectionCollapsed && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 items-center">
+                    <AnimatePresence mode="popLayout">
+                      {section.items.map((item) => (
+                        <AnniversaryCard
+                          key={`${section.key}-${item.id}`}
+                          item={item}
+                          now={now}
+                          timeZone={timeZone}
+                          uiTheme={uiTheme}
+                          isTrashView={filterTab === 'trash'}
+                          isNewlyCreated={item.id === newlyCreatedId}
+                          stickerEditMode={wallStickerDragMode}
+                          onMoveSticker={handleMoveCardSticker}
+                          onRemoveSticker={handleRemoveCardSticker}
+                          onOpenStickerStudio={openStickerStudio}
+                          onEdit={openEditModal}
+                          onDelete={handleRequestDelete}
+                          onRestore={onRestoreFromTrash}
+                          onShare={(card) => setShareItem(card)}
+                        />
+                      ))}
+                    </AnimatePresence>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -846,6 +1106,69 @@ export const AnniversariesPage: React.FC<AnniversariesPageProps> = ({
                         className="mt-1 w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 resize-none"
                       />
                     </label>
+
+                    {/* Custom Tags Editor */}
+                    <div>
+                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                        自定义标签（用于自动分组与筛选）
+                      </span>
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={newTagInput}
+                          onChange={(e) => setNewTagInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              addTagToDraft(newTagInput);
+                              setNewTagInput('');
+                            }
+                          }}
+                          placeholder="输入自定义标签后按回车，如：周年纪念"
+                          className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            addTagToDraft(newTagInput);
+                            setNewTagInput('');
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 whitespace-nowrap shrink-0"
+                        >
+                          + 添加标签
+                        </button>
+                      </div>
+
+                      {/* Attached & Suggested Tags */}
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {allTagSuggestions.map((tag) => {
+                          const selected = (draft.tags || []).includes(tag);
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() => toggleTagInDraft(tag)}
+                              className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                                selected
+                                  ? 'bg-[#df6b3c] text-white'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-slate-700'
+                              }`}
+                            >
+                              <span>#{tag}</span>
+                              {selected && (
+                                <X
+                                  className="w-3 h-3 ml-0.5"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    removeTagFromDraft(tag);
+                                  }}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
                     {/* 9 Preset Colors + Custom Color Picker */}
                     <div>
